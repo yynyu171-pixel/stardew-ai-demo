@@ -1,9 +1,10 @@
 // Vercel 後端函式：網址是 /api/chat
-// 負責把玩家的對話送給 Gemini，並把「謝恩的回應」和「AI 對玩家話語的標籤」傳回網頁。
-// 情緒數值由網頁端的程式計算，這裡只負責把目前的情緒摘要放進 prompt。
+// 負責把玩家的對話、目前情緒摘要、相關記憶送給 Gemini，
+// 並把「謝恩的回應」「AI 對玩家話語的標籤」「是否有值得記住的內容」傳回網頁。
+// 情緒數值與記憶的保存、淘汰、檢索，全部由網頁端的程式決定，AI 不能修改。
 // API Key 只存在 Vercel 的環境變數，不會出現在網頁或 GitHub。
 
-const { buildSystemPrompt, INTENTS } = require('./_shane.js');
+const { buildSystemPrompt, INTENTS, MEMORY_TYPES, EMOTION_NAMES } = require('./_shane.js');
 
 // ===== 設定值（模型名稱放在環境變數，不寫死）=====
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -21,6 +22,24 @@ function tooMany(ip) {
   return list.length > MAX_PER_MINUTE;
 }
 
+// 檢查 Gemini 給的記憶候選，不合格就丟掉（回傳 null）
+function cleanMemory(m) {
+  if (!m || typeof m !== 'object') return null;
+  if (!MEMORY_TYPES.includes(m.type)) return null;
+  const summary = typeof m.summary === 'string' ? m.summary.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : '';
+  if (summary.length < 2) return null;
+  const keywords = (Array.isArray(m.keywords) ? m.keywords : [])
+    .filter((k) => typeof k === 'string')
+    .map((k) => k.trim().slice(0, 12))
+    .filter((k) => k.length > 0)
+    .slice(0, 4);
+  if (!keywords.length) return null;
+  const emotion = (EMOTION_NAMES[m.emotion] ? m.emotion : 'none');
+  let significance = Number(m.significance);
+  if (![1, 2, 3].includes(significance)) significance = 2;
+  return { type: m.type, summary, keywords, emotion, significance };
+}
+
 // 解析 Gemini 回傳的 JSON；失敗時退回「純文字回應＋普通標籤」，不讓對話中斷
 function parseModelText(text) {
   let t = String(text || '').trim();
@@ -31,11 +50,11 @@ function parseModelText(text) {
       const intent = INTENTS.includes(obj.playerIntent) ? obj.playerIntent : 'neutral';
       let intensity = Number(obj.intensity);
       if (![1, 2, 3].includes(intensity)) intensity = 2;
-      return { reply: obj.reply.trim(), playerIntent: intent, intensity };
+      return { reply: obj.reply.trim(), playerIntent: intent, intensity, memory: cleanMemory(obj.memory) };
     }
   } catch (e) { /* 往下走備用方案 */ }
   if (t && !t.startsWith('{')) {
-    return { reply: t, playerIntent: 'neutral', intensity: 2 };
+    return { reply: t, playerIntent: 'neutral', intensity: 2, memory: null };
   }
   return null;
 }
@@ -77,7 +96,7 @@ module.exports = async (req, res) => {
   }));
 
   const payload = {
-    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary) }] },
+    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories) }] },
     contents,
     generationConfig: {
       temperature: 0.9,
