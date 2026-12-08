@@ -116,45 +116,135 @@ module.exports = async (req, res) => {
   };
 
   // ----- 呼叫 Gemini -----
+  
+  // ----- 呼叫 Gemini：加入 503 自動重試 -----
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
+  const startedAt = Date.now();
+
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`;
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+
+    let r = null;
+
+    // 最多呼叫 3 次（第一次 + 2 次重試）
+    for (let attempt = 0; attempt < 3; attempt++) {
+
+      console.log(`[CHAT] Gemini attempt ${attempt + 1}/3`);
+
+      r = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+
+      console.log(
+        '[CHAT] Gemini status:',
+        r.status,
+        'Elapsed:',
+        Date.now() - startedAt,
+        'ms'
+      );
+
+      // 503：服務暫時過載，稍後重試
+      if (r.status === 503 && attempt < 2) {
+
+        const retryAfter = Number(r.headers.get('Retry-After'));
+
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(retryAfter * 1000, 5000)
+          : 800 * Math.pow(2, attempt);
+
+        console.log(`[CHAT] Gemini 503, retry in ${delay}ms`);
+
+        await new Promise((resolve, reject) => {
+          const onAbort = () => {
+            clearTimeout(waitTimer);
+            reject(new Error('Retry aborted'));
+          };
+
+          const waitTimer = setTimeout(() => {
+            controller.signal.removeEventListener('abort', onAbort);
+            resolve();
+          }, delay);
+
+          controller.signal.addEventListener('abort', onAbort, { once: true });
+
+          if (controller.signal.aborted) onAbort();
+        });
+
+        continue;
+      }
+
+      break;
+    }
 
     if (!r.ok) {
       let detail = '';
-      try { detail = (await r.text()).slice(0, 300); } catch (e) {}
-      console.error('Gemini 回應錯誤', r.status, detail);
-      if (r.status === 429) return res.status(429).json({ error: 'quota' });
-      if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404) {
+
+      try {
+        detail = (await r.text()).slice(0, 1000);
+      } catch (e) {}
+
+      console.error('[CHAT] Gemini error:', r.status, detail);
+
+      if (r.status === 429) {
+        return res.status(429).json({ error: 'quota' });
+      }
+
+      if (r.status === 503) {
+        return res.status(503).json({ error: 'unavailable' });
+      }
+
+      if ([400, 401, 403, 404].includes(r.status)) {
         return res.status(502).json({ error: 'config' });
       }
+
       return res.status(502).json({ error: 'upstream' });
     }
 
     const data = await r.json();
+
     const parts = data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map((p) => p.text).filter(Boolean).join('').trim();
+    const text = parts.map(p => p.text).filter(Boolean).join('').trim();
+
     const parsed = parseModelText(text);
 
     if (!parsed) {
       return res.status(502).json({ error: 'empty' });
     }
+
+    console.log(
+      '[CHAT] Success:',
+      Date.now() - startedAt,
+      'ms'
+    );
+
     return res.status(200).json(parsed);
+
   } catch (err) {
-    if (err && err.name === 'AbortError') {
+
+    console.error('[CHAT] Request failed:', {
+      name: err?.name,
+      message: err?.message,
+      elapsed: Date.now() - startedAt
+    });
+
+    if (err?.name === 'AbortError' || controller.signal.aborted) {
       return res.status(504).json({ error: 'timeout' });
     }
-    console.error('呼叫 Gemini 失敗', err && err.message);
+
     return res.status(502).json({ error: 'network' });
+
   } finally {
+    clearTimeout(timer);
+  }
+ {
     clearTimeout(timer);
   }
 };
