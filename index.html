@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>謝恩 AI 對話 Demo（非官方同人作品）</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; padding: 12px;
+    background: #7bb661;
+    font-family: 'DotGothic16', 'Noto Sans TC', sans-serif;
+    color: #5b3a1a;
+    display: flex; justify-content: center;
+  }
+  .wrap { width: 100%; max-width: 600px; }
+  h1 { text-align: center; font-size: 20px; color: #fff; text-shadow: 2px 2px #3d6b2b; margin: 8px 0 12px; }
+  .panel {
+    background: #f7e3b0; border: 4px solid #8b5a2b; border-radius: 6px;
+    box-shadow: 0 0 0 3px #c99a5b inset; padding: 12px; margin-bottom: 10px;
+  }
+  .head { display: flex; align-items: center; gap: 10px; }
+  .portrait {
+    width: 48px; height: 48px; background: #6a7fb5; border: 3px solid #8b5a2b;
+    color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center;
+  }
+  .npcname { font-size: 20px; font-weight: bold; }
+  #log { height: 46vh; min-height: 260px; overflow-y: auto; padding: 4px; }
+  .msg { margin: 8px 0; display: flex; }
+  .msg .bubble {
+    max-width: 85%; padding: 8px 10px; border: 3px solid #8b5a2b; border-radius: 4px;
+    font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.npc .bubble { background: #fff6d8; }
+  .msg.user { justify-content: flex-end; }
+  .msg.user .bubble { background: #cfe8a9; }
+  .msg.sys .bubble { background: transparent; border: none; color: #7a5a35; font-size: 14px; }
+  .row { display: flex; gap: 8px; }
+  input[type=text] {
+    flex: 1; min-width: 0; padding: 10px; font-family: inherit; font-size: 16px;
+    background: #fffdf0; border: 3px solid #8b5a2b; border-radius: 4px; color: #5b3a1a;
+  }
+  button {
+    padding: 10px 14px; font-family: inherit; font-size: 16px; cursor: pointer;
+    background: #e8b45a; border: 3px solid #8b5a2b; border-radius: 4px; color: #5b3a1a;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:active:not(:disabled) { transform: translateY(2px); }
+  #status { min-height: 22px; font-size: 14px; margin-bottom: 6px; }
+  #status.err { color: #a02020; }
+  .tools { display: flex; justify-content: space-between; margin-top: 8px; gap: 8px; }
+  .note { font-size: 12px; color: #6b4a25; line-height: 1.5; }
+  .hidden { display: none; }
+  #closed { text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>與謝恩對話</h1>
+
+  <div id="chat" class="panel">
+    <div class="head">
+      <div class="portrait">謝</div>
+      <div class="npcname">謝恩</div>
+    </div>
+    <div id="log"></div>
+    <div id="status"></div>
+    <div class="row">
+      <input id="input" type="text" maxlength="200" placeholder="輸入訊息" autocomplete="off">
+      <button id="send">傳送</button>
+    </div>
+    <div class="tools">
+      <button id="retry" class="hidden">重新連線</button>
+      <button id="close">關閉對話</button>
+    </div>
+  </div>
+
+  <div id="closed" class="panel hidden">
+    <p>對話已關閉，本次對話紀錄已清除。</p>
+    <button id="reopen">重新開啟對話</button>
+  </div>
+
+  <div class="note">
+    非官方同人作品，風格參考《星露谷物語》，角色與遊戲屬原作者所有。<br>
+    此為 AI 生成的對話，內容可能不準確。請勿輸入個人資料；訊息會傳送給 Google Gemini 處理。
+  </div>
+</div>
+
+<script>
+// ===== 設定 =====
+const MAX_USER_TURNS = 12;   // 一段對話最多 12 輪，避免額度被用完
+const REQUEST_TIMEOUT = 25000;
+
+// ===== 介面文字（與 Mod 共用同樣的句子）=====
+const TEXT = {
+  thinking: '謝恩正在思考……',
+  failed: '目前無法取得回應',
+  timeout: '回應逾時，請重新連線。',
+  quota: 'AI 額度可能暫時用完了，請稍後再試。',
+  toofast: '傳送太頻繁了，請稍等一下再試。',
+  config: '伺服器設定有問題，請通知開發者。',
+  limit: '本次對話已達上限，請關閉對話後重新開啟。',
+  opening: '（謝恩抬頭看了你一眼。）'
+};
+
+let history = [];     // { role: 'user' | 'npc', text }，會送給 AI
+let busy = false;
+let lastFailed = false;
+
+const $log = document.getElementById('log');
+const $input = document.getElementById('input');
+const $send = document.getElementById('send');
+const $status = document.getElementById('status');
+const $retry = document.getElementById('retry');
+
+function addBubble(role, text) {
+  const row = document.createElement('div');
+  row.className = 'msg ' + role;
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  b.textContent = text;           // 用 textContent，避免被插入程式碼
+  row.appendChild(b);
+  $log.appendChild(row);
+  $log.scrollTop = $log.scrollHeight;
+}
+
+function setStatus(text, isErr) {
+  $status.textContent = text || '';
+  $status.className = isErr ? 'err' : '';
+}
+
+function setBusy(v) {
+  busy = v;
+  $send.disabled = v;
+  $input.disabled = v;
+  if (!v) $input.focus();
+}
+
+function userTurns() { return history.filter(m => m.role === 'user').length; }
+
+async function requestReply() {
+  setBusy(true);
+  lastFailed = false;
+  $retry.classList.add('hidden');
+  setStatus(TEXT.thinking, false);
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: history }),
+      signal: ctrl.signal
+    });
+    let data = {};
+    try { data = await r.json(); } catch (e) {}
+    if (r.ok && data.reply) {
+      history.push({ role: 'npc', text: data.reply });
+      addBubble('npc', data.reply);
+      setStatus('', false);
+    } else {
+      fail(data.error);
+    }
+  } catch (e) {
+    fail(e && e.name === 'AbortError' ? 'timeout' : 'network');
+  } finally {
+    clearTimeout(timer);
+    setBusy(false);
+  }
+}
+
+function fail(code) {
+  lastFailed = true;
+  const msg = TEXT[code] || TEXT.failed;
+  setStatus(msg, true);
+  $retry.classList.remove('hidden');
+}
+
+function send() {
+  if (busy) return;
+  const text = $input.value.trim();
+  if (!text) return;
+  if (userTurns() >= MAX_USER_TURNS) { setStatus(TEXT.limit, true); return; }
+  $input.value = '';
+  history.push({ role: 'user', text });
+  addBubble('user', text);
+  requestReply();
+}
+
+$send.addEventListener('click', send);
+$input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); }
+});
+$retry.addEventListener('click', () => {
+  if (!busy && lastFailed && history.length && history[history.length - 1].role === 'user') {
+    requestReply();
+  }
+});
+
+function openChat() {
+  history = [];
+  $log.innerHTML = '';
+  addBubble('sys', TEXT.opening);
+  setStatus('', false);
+  $retry.classList.add('hidden');
+  document.getElementById('chat').classList.remove('hidden');
+  document.getElementById('closed').classList.add('hidden');
+  setBusy(false);
+}
+
+document.getElementById('close').addEventListener('click', () => {
+  history = [];                       // 關閉就清除短期對話紀錄
+  document.getElementById('chat').classList.add('hidden');
+  document.getElementById('closed').classList.remove('hidden');
+});
+document.getElementById('reopen').addEventListener('click', openChat);
+
+openChat();
+</script>
+</body>
+</html>
