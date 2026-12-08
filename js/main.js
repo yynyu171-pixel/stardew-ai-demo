@@ -31,7 +31,8 @@ const TEXT_EN = {
 };
 const TEXT = new Proxy({}, { get: (_, k) => (LANG === 'en' ? TEXT_EN : TEXT_ZH)[k] });
 let whyFn = () => L('尚未互動。走到謝恩旁邊，按 E 開始對話。', 'Nothing yet. Walk up to Shane and press E.');
-function setWhy(fn) { whyFn = fn; $why.textContent = fn(); }
+// 換成新的內容時播放入場動畫；切換語言等重新整理則不動
+function setWhy(fn) { const fresh = fn !== whyFn; whyFn = fn; renderWhyBox($why, fn(), fresh); }
 const dateText = (dp) => L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`);
 
 // ----- 存檔狀態 -----
@@ -49,7 +50,7 @@ const keys = new Set();
 
 const $ = (id) => document.getElementById(id);
 const $log = $('log'), $input = $('input'), $send = $('send'), $status = $('status'),
-      $retry = $('retry'), $why = $('why'), $dialog = $('dialog'), $toast = $('toast');
+      $retry = $('retry'), $why = $('why'), $dialog = $('dialog');
 
 // =====================================================
 // 一、日期與時間（假日期）
@@ -75,13 +76,8 @@ function renderHud() {
   $('hudTime').textContent = timeText(S.minutes);
 }
 
-let toastTimer = null;
-function showToast(text) {
-  $toast.textContent = text;
-  $toast.classList.remove('hidden');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $toast.classList.add('hidden'), 4000);
-}
+// 通知改成左上角的星露谷風格提示框（可以疊好幾個）
+function showToast(text, icon, opts) { Notify.push(text, icon || 'info', opts); }
 
 // 新的一天：關係自然變化、情緒恢復 30%、記憶淡化、檢查謝恩要不要主動開口
 // quiet 為 true 時不顯示提示、不存檔（示範面板連續快轉用）
@@ -102,11 +98,15 @@ function newDay(reasonText, quiet) {
 
   if (quiet) return { relLines, st, init };
 
-  let msg = reasonText() + L(`現在是${dateText(dp)}。`, ` It’s ${dateText(dp)}.`);
-  if (lost.length) msg += L(`謝恩淡忘了 ${lost.length} 件小事。`, ` Shane forgot ${lost.length} small thing(s).`);
-  if (st.to !== st.from) msg += L(`關係變成「${REL_STAGES[st.to].name}」。`, ` Bond is now “${T(REL_STAGES[st.to].name)}”.`);
-  if (init) msg += L('謝恩好像有話想對你說。', ' Shane seems to have something to say.');
-  showToast(msg);
+  // 換日轉場：畫面暗下來、顯示日期，再一則一則跳出通知
+  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L(`${dp.weekday} · 第 ${S.day} 天`, `${T(dp.weekday)} · Day ${S.day}`));
+  Sound.play('newDay');
+  const notes = [[reasonText() + L(`現在是${dateText(dp)}。`, ` It’s ${dateText(dp)}.`), 'sun', { sound: false }]];
+  if (lost.length) notes.push([L(`謝恩淡忘了 ${lost.length} 件小事。`, `Shane forgot ${lost.length} small thing(s).`), 'memory']);
+  if (st.to > st.from) notes.push([L(`關係變成「${REL_STAGES[st.to].name}」！`, `Bond is now “${T(REL_STAGES[st.to].name)}”!`), 'heart', { sound: 'stageUp' }]);
+  if (st.to < st.from) notes.push([L(`關係退回「${REL_STAGES[st.to].name}」……`, `Bond fell to “${T(REL_STAGES[st.to].name)}”…`), 'broken', { sound: 'heartDown' }]);
+  if (init) notes.push([L('謝恩好像有話想對你說。', 'Shane seems to have something to say.'), 'speech']);
+  notes.forEach((n, i) => setTimeout(() => showToast(n[0], n[1], n[2]), (REDUCED ? 0 : 900) + i * 450));
 
   setWhy(() => {
     let why = L('新的一天開始了：情緒往基準值回復 30%，普通的記憶變模糊。', 'A new day: moods recover 30% toward baseline and ordinary memories fade.');
@@ -175,6 +175,7 @@ function resetCurrentSlot() {
   resetMood();
   resetMemories();
   resetRel();
+  relPrev = null;
   saveState();
   setWhy(() => L(`存檔 ${slot} 已重設。`, `Save ${slot} was reset.`));
   renderAll();
@@ -217,7 +218,27 @@ function explain(res, mem, demo) {
     }
     return lines.join('\n');
   });
-  if (res.st.to !== res.st.from) showToast(L(`關係變成「${REL_STAGES[res.st.to].name}」`, `Bond is now “${T(REL_STAGES[res.st.to].name)}”`));
+  reactFx(res, mem);
+}
+
+// 這一輪的聲音、通知、謝恩頭上的表情、分頁提醒點
+const INTENT_EMOTE = { care: 'love', companionship: 'love', apology: 'spark', hurtful: 'hurt', dismissive: 'sad', joking: 'note' };
+function reactFx(res, mem) {
+  const up = res.st.to > res.st.from, down = res.st.to < res.st.from;
+  if (INTENT_EMOTE[res.intent]) World.emote(up ? 'levelup' : INTENT_EMOTE[res.intent]);
+  const gained = res.rel.changes.some((c) => c.k !== 'resentment' && c.d > 0);
+  const hurt = res.rel.changes.some((c) => (c.k === 'resentment' && c.d > 0) || (c.k !== 'resentment' && c.d < 0));
+  if (!up && !down) { if (hurt) Sound.play('heartDown'); else if (gained) Sound.play('heartUp'); }
+  if (up) showToast(L(`關係變成「${REL_STAGES[res.st.to].name}」！`, `Bond is now “${T(REL_STAGES[res.st.to].name)}”!`), 'heart', { sound: 'stageUp', hold: 6000 });
+  if (down) showToast(L(`關係退回「${REL_STAGES[res.st.to].name}」……`, `Bond fell to “${T(REL_STAGES[res.st.to].name)}”…`), 'broken', { sound: 'heartDown', hold: 6000 });
+  res.ms.forEach((x, i) => setTimeout(() => showToast(L('新的共同回憶：', 'New shared moment: ') + `「${T(x.text)}」`, MILESTONES[x.id].positive ? 'star' : 'broken', { sound: 'memory' }), 350 * (i + 1)));
+  if (mem && (mem.action === 'saved' || mem.action === 'merged')) {
+    setTimeout(() => showToast(L('謝恩記住了：', 'Shane will remember: ') + `「${mem.memory.summary}」`, 'memory', { sound: 'memory' }), 350 * (res.ms.length + 1));
+    pingTab('mem');
+  }
+  if (res.ms.length) pingTab('mem');
+  if (res.rel.changes.length || up || down) pingTab('rel');
+  if (res.moodChanges.length) pingTab('mood');
 }
 
 // =====================================================
@@ -225,15 +246,29 @@ function explain(res, mem, demo) {
 // =====================================================
 function renderMood() {
   const box = $('mood');
-  box.innerHTML = '';
-  EMOTIONS.forEach(([k, n, b]) => {
-    const label = document.createElement('div'); label.textContent = T(n);
-    const bar = document.createElement('div'); bar.className = 'bar';
-    const fill = document.createElement('div'); fill.className = 'fill'; fill.style.width = mood[k] + '%';
-    const base = document.createElement('div'); base.className = 'base'; base.style.left = b + '%';
-    bar.appendChild(fill); bar.appendChild(base);
-    const val = document.createElement('div'); val.className = 'val'; val.textContent = Math.round(mood[k]);
-    box.appendChild(label); box.appendChild(bar); box.appendChild(val);
+  if (box.children.length !== EMOTIONS.length * 3) {
+    box.innerHTML = '';
+    EMOTIONS.forEach(([k, n, b]) => {
+      const label = document.createElement('div');
+      const bar = document.createElement('div'); bar.className = 'bar';
+      const fill = document.createElement('div'); fill.className = 'fill'; fill.style.width = mood[k] + '%';
+      const base = document.createElement('div'); base.className = 'base'; base.style.left = b + '%';
+      bar.appendChild(fill); bar.appendChild(base);
+      const val = document.createElement('div'); val.className = 'val';
+      box.appendChild(label); box.appendChild(bar); box.appendChild(val);
+    });
+  }
+  // 沿用同一組元素，數值改變時長條會平滑滑動，變動的數字會跳一下
+  EMOTIONS.forEach(([k, n], i) => {
+    const label = box.children[i * 3], fill = box.children[i * 3 + 1].firstChild, val = box.children[i * 3 + 2];
+    label.textContent = T(n);
+    fill.style.width = mood[k] + '%';
+    const v = String(Math.round(mood[k]));
+    if (val.textContent && val.textContent !== v && !REDUCED) {
+      val.classList.remove('bump', 'up', 'down'); void val.offsetWidth;
+      val.classList.add('bump', +v > +val.textContent ? 'up' : 'down');
+    }
+    val.textContent = v;
   });
   const expr = currentExpression();
   $('moodLabel').textContent = L('目前心情：', 'Mood: ') + T(EXPR_LABEL[expr]);
@@ -248,6 +283,7 @@ const UNMET_TEXT = {
   talkDays: (u) => L(`有互動的天數 ${u.need} 天（目前 ${u.have}）`, `${u.need} days of interaction (now ${u.have})`)
 };
 
+let relPrev = null;          // 上一次畫面上的數值，用來決定哪幾顆心要跳動
 function renderRelationship() {
   const box = $('rel');
   box.innerHTML = '';
@@ -255,26 +291,30 @@ function renderRelationship() {
   const head = document.createElement('div'); head.className = 'relhead';
   const name = document.createElement('div'); name.className = 'stagename';
   name.textContent = T(REL_STAGES[R.stage].name);
-  const track = document.createElement('div'); track.className = 'track';
-  REL_STAGES.forEach((s, i) => {
-    const dot = document.createElement('span');
-    dot.className = 'dot' + (i <= R.stage ? ' on' : '');
-    dot.title = T(s.name);
-    track.appendChild(dot);
-  });
+  // 關係階段：五顆大愛心（像原作的好感度愛心）
+  const prev = relPrev;
+  const track = heartRow('stage', R.stage + 1, prev ? prev.stage + 1 : null, true);
+  track.title = REL_STAGES.map((s) => T(s.name)).join(' → ');
+  track.setAttribute('role', 'img');
+  track.setAttribute('aria-label', L(`關係階段 ${R.stage + 1}／${REL_STAGES.length}`, `Bond level ${R.stage + 1} of ${REL_STAGES.length}`));
   head.appendChild(name); head.appendChild(track);
   box.appendChild(head);
 
-  const bars = document.createElement('div'); bars.className = 'mood';
-  [['trust', '信任', ''], ['familiarity', '熟悉', ''], ['resentment', '不滿', ' resent']].forEach(([k, n, cls]) => {
-    const l = document.createElement('div'); l.textContent = T(n);
-    const bar = document.createElement('div'); bar.className = 'bar';
-    const fill = document.createElement('div'); fill.className = 'fill' + cls; fill.style.width = R[k] + '%';
-    bar.appendChild(fill);
+  // 信任、熟悉：每顆心 10 點；不滿用紫色的碎心表示
+  const rows = document.createElement('div'); rows.className = 'heartgrid';
+  [['trust', '信任'], ['familiarity', '熟悉'], ['resentment', '不滿']].forEach(([k, n]) => {
+    const l = document.createElement('div'); l.className = 'hlabel'; l.textContent = T(n);
+    const hr = heartRow(k, R[k], prev ? prev[k] : null, false);
+    hr.setAttribute('role', 'img');
+    hr.setAttribute('aria-label', `${T(n)} ${Math.round(R[k])} / 100`);
     const v = document.createElement('div'); v.className = 'val'; v.textContent = Math.round(R[k]);
-    bars.appendChild(l); bars.appendChild(bar); bars.appendChild(v);
+    rows.appendChild(l); rows.appendChild(hr); rows.appendChild(v);
   });
-  box.appendChild(bars);
+  box.appendChild(rows);
+  const legend = document.createElement('div'); legend.className = 'small';
+  legend.textContent = L('每顆心 = 10 點。', 'Each heart = 10 points.');
+  box.appendChild(legend);
+  relPrev = { stage: R.stage, trust: R.trust, familiarity: R.familiarity, resentment: R.resentment };
 
   const next = document.createElement('div'); next.className = 'small';
   if (R.stage < REL_STAGES.length - 1) {
@@ -342,20 +382,60 @@ function renderAll() {
   renderMemories();
 }
 
-function addBubble(role, text) {
+function addBubble(role, text, typed) {
+  removeTyping();
   const row = document.createElement('div');
   row.className = 'msg ' + role;
   const b = document.createElement('div');
   b.className = 'bubble';
-  b.textContent = text;
   row.appendChild(b);
   $log.appendChild(row);
+  if (typed && !REDUCED) typeOut(b, text); else b.textContent = text;
   $log.scrollTop = $log.scrollHeight;
 }
 
+// 謝恩的話一個字一個字跳出來，配上低沉的「嗶嗶」聲；點一下對話框可以直接顯示全文
+let typer = null;
+function typeOut(el, text) {
+  finishTyping();
+  const chars = Array.from(text);
+  let i = 0;
+  const tick = () => {
+    i += 1;
+    el.textContent = chars.slice(0, i).join('');
+    $log.scrollTop = $log.scrollHeight;
+    const c = chars[i - 1];
+    if (i % 2 === 1 && /[^\s，。！？、,.!?…（）()「」]/.test(c)) Sound.play('blip', 190);
+    if (i >= chars.length) { typer = null; return; }
+    typer.timer = setTimeout(tick, /[，。！？、,.!?…]/.test(c) ? 160 : 34);
+  };
+  typer = { el, text, timer: 0 };
+  tick();
+}
+function finishTyping() {
+  if (!typer) return;
+  clearTimeout(typer.timer);
+  typer.el.textContent = typer.text;
+  typer = null;
+  $log.scrollTop = $log.scrollHeight;
+}
+$log.addEventListener('click', finishTyping);
+
+// 思考中：對話框裡出現三個點跳動的泡泡
+function showTyping() {
+  removeTyping();
+  const row = document.createElement('div');
+  row.className = 'msg npc typing';
+  row.setAttribute('aria-label', TEXT.thinking);
+  row.innerHTML = '<div class="bubble"><span class="dots"><i></i><i></i><i></i></span></div>';
+  $log.appendChild(row);
+  $log.scrollTop = $log.scrollHeight;
+}
+function removeTyping() { const t = $log.querySelector('.typing'); if (t) t.remove(); }
+
 function setStatus(text, isErr) {
   $status.textContent = text || '';
-  $status.className = isErr ? 'err' : '';
+  $status.className = isErr ? 'err' : (busy && text ? 'thinking' : '');
 }
 
 function setBusy(v) {
@@ -363,6 +443,9 @@ function setBusy(v) {
   $send.disabled = v;
   $input.disabled = v;
   drawAvatar(v ? 'thinking' : currentExpression());
+  $('avatar').classList.toggle('thinking', v);
+  World.setThinking(v);
+  if (v) showTyping(); else removeTyping();
   if (!v && dialogOpen) $input.focus();
 }
 
@@ -395,6 +478,8 @@ async function callApi(extra) {
 
 function fail(code) {
   lastFailed = true;
+  removeTyping();
+  Sound.play('error');
   setStatus(TEXT[code] || TEXT.failed, true);
   $retry.classList.remove('hidden');
 }
@@ -420,7 +505,7 @@ async function requestReply() {
 
   if (ok) {
     history.push({ role: 'npc', text: data.reply });
-    addBubble('npc', data.reply);
+    addBubble('npc', data.reply, true);
     setStatus('', false);
     const intent = INTENT_NAME[data.playerIntent] ? data.playerIntent : 'neutral';
     const intensity = [1, 2, 3].includes(data.intensity) ? data.intensity : 2;
@@ -465,8 +550,9 @@ async function requestInitiative() {
 
   if (ok) {
     history.push({ role: 'npc', text: data.reply });
-    addBubble('npc', data.reply);
+    addBubble('npc', data.reply, true);
     setStatus('', false);
+    World.emote('spark');
     if (mem) { if (p.topic === 'followup') mem.followedUp = true; if (p.topic === 'reminisce') mem.recallDay = S.day; }
     R.pending = null;                              // 主動互動只算一次，冷卻已從觸發那天開始計算
     saveState();
@@ -485,6 +571,8 @@ function send() {
   if (!text) return;
   if (userTurns() >= MAX_USER_TURNS) { setStatus(TEXT.limit, true); return; }
   $input.value = '';
+  finishTyping();
+  Sound.play('send');
   history.push({ role: 'user', text });
   addBubble('user', text);
   R.turnsSinceRecall += 1;
@@ -502,7 +590,8 @@ function openDialog() {
   $log.lastChild.dataset.key = R.pending ? 'openingInitiative' : 'opening';
   setStatus('', false);
   $retry.classList.add('hidden');
-  $dialog.classList.remove('hidden');
+  $dialog.classList.remove('hidden', 'closing');
+  Sound.play('open');
   setBusy(false);
   $input.focus();
   if (R.pending) requestInitiative();
@@ -513,8 +602,13 @@ function closeDialog() {
   dialogOpen = false;
   dialogSession += 1;
   history = [];                       // 關閉就清除短期對話紀錄（長期記憶、情緒、關係會保留）
-  $dialog.classList.add('hidden');
+  finishTyping();
+  Sound.play('close');
+  if (REDUCED) $dialog.classList.add('hidden');
+  else $dialog.classList.add('closing');      // 收起動畫播完才真的隱藏（見下方 animationend）
   busy = false;
+  $('avatar').classList.remove('thinking');
+  World.setThinking(false);
   $send.disabled = false; $input.disabled = false;
   drawAvatar(currentExpression());
 }
@@ -543,7 +637,12 @@ $('demoWeek').addEventListener('click', () => {
   saveState();
   renderAll();
   const dp = dateParts(S.day);
-  showToast(L(`（示範）7 天後是${dateText(dp)}，關係：`, `(Demo) 7 days later: ${dateText(dp)}. Bond: `) + `${T(REL_STAGES[start].name)} → ${T(REL_STAGES[R.stage].name)}`);
+  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L('一週過去了', 'A week later'));
+  Sound.play('newDay');
+  const grew = R.stage > start;
+  setTimeout(() => showToast(L(`（示範）7 天後是${dateText(dp)}，關係：`, `(Demo) 7 days later: ${dateText(dp)}. Bond: `) + `${T(REL_STAGES[start].name)} → ${T(REL_STAGES[R.stage].name)}`, grew ? 'heart' : 'sun', { sound: grew ? 'stageUp' : 'notify', hold: 6000 }), REDUCED ? 0 : 900);
+  if (grew) setTimeout(() => World.emote('levelup'), 1100);
+  pingTab('rel');
   setWhy(() => L('（示範）連續 7 天，每天都有關心與陪伴。可以看到：信任與熟悉度每天都有增加上限，關係階段也是一階一階慢慢升上去。', '(Demo) 7 days of care and company. Trust and familiarity are capped daily, and the bond rises one level at a time.'));
 });
 $('demoHurt').addEventListener('click', () => demoIntent('hurtful', 3));
@@ -562,6 +661,9 @@ $retry.addEventListener('click', () => {
   else if (history.length && history[history.length - 1].role === 'user') requestReply();
 });
 $('closeDialog').addEventListener('click', closeDialog);
+$dialog.addEventListener('animationend', (e) => {
+  if (e.target === $dialog && $dialog.classList.contains('closing') && !dialogOpen) $dialog.classList.add('hidden');
+});
 $('talkBtn').addEventListener('click', () => { if (World.nearShane()) openDialog(); });
 $('sleep').addEventListener('click', () => {
   if (dialogOpen) closeDialog();
@@ -574,6 +676,7 @@ $('slot').addEventListener('change', (e) => {
   if (dialogOpen) closeDialog();
   saveState();
   loadSlot(parseInt(e.target.value, 10));
+  relPrev = null;
   saveState();
   renderAll();
   setWhy(() => L(`已切換到存檔 ${slot}。每個存檔的情緒、關係與記憶互相獨立。`, `Switched to save ${slot}. Each save is independent.`));
@@ -600,10 +703,12 @@ let lastTalkLabel = '';
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
-  if (!dialogOpen) {
-    tickClock(dt);
-    World.update(dt, keys);
-  }
+  if (!dialogOpen) tickClock(dt);
+  const dp = dateParts(S.day);
+  World.setEnv(S.minutes + (dialogOpen ? 0 : clockAccum / REAL_SECONDS_PER_TICK * 10), dp.seasonIdx);
+  World.update(dt, keys, dialogOpen);        // 對話時人物不動，但風、粒子、表情動畫照常
+  Sound.setEnv(S.minutes, dp.seasonIdx, dialogOpen);
+  Sound.tick(dt);
   World.setAlert(!!R.pending);
   World.draw(dialogOpen);
   $('talkBtn').disabled = dialogOpen || !World.nearShane();
@@ -611,6 +716,9 @@ function frame(now) {
   if (label !== lastTalkLabel) { $('talkBtn').textContent = label; lastTalkLabel = label; }
   requestAnimationFrame(frame);
 }
+
+World.onStep = (ground) => Sound.play('step', ground);
+World.onPeep = () => Sound.play('peep');
 
 // ----- 啟動 -----
 (function start() {
@@ -626,8 +734,10 @@ function frame(now) {
     LANG = LANG === 'en' ? 'zh' : 'en';
     try { localStorage.setItem('shane_lang', LANG); } catch (e) {}
     applyLang();
+    relPrev = null;
     renderAll();
     setWhy(whyFn);
+    window.syncSoundButton();
     $log.querySelectorAll('[data-key]').forEach((el) => { el.firstChild.textContent = TEXT[el.dataset.key]; });
     setStatus(busy ? TEXT.thinking : '', false);
   });

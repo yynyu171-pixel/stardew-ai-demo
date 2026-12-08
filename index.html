@@ -19,7 +19,8 @@
           <div id="hudTime" class="time"></div>
         </div>
 
-        <div id="toast" class="toast hidden"></div>
+        <div id="notes" class="notes" aria-live="polite"></div>
+        <div id="dayfade" class="dayfade" aria-hidden="true"><div class="df-title"></div><div class="df-sub"></div></div>
 
         <div id="dialog" class="dialog hidden">
           <div class="dhead">
@@ -44,7 +45,7 @@
     <button data-key="ArrowDown" aria-label="Down">▼</button><button data-key="ArrowRight" aria-label="Right">▶</button>
   </div>
   <div class="helpbar">
-    <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉</span>
+    <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close · M to mute">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉 · M 靜音</span>
     <span class="btns"><button id="talkBtn" disabled>對話 (E)</button><button id="sleep" data-en="Sleep (next day)">睡覺（跳到隔天）</button></span>
   </div>
 </div>
@@ -54,8 +55,15 @@
     <h1 data-en="Chat with Shane">與謝恩對話</h1>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
+    <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="聲音設定"></button>
     <button id="helpBtn" aria-label="Help">？</button>
   </header>
+  <div id="soundPanel" class="panel soundpanel hidden" role="group" aria-label="Sound">
+    <label><span data-en="Music">音樂</span><input id="volMusic" type="range" min="0" max="100" step="5"></label>
+    <label><span data-en="Sound effects">音效</span><input id="volSfx" type="range" min="0" max="100" step="5"></label>
+    <label class="chk"><input id="muteAll" type="checkbox"> <span data-en="Mute all (M)">全部靜音（M）</span></label>
+    <div class="small" data-en="Original music made for this demo, not the game’s soundtrack.">配樂為本作原創，並非遊戲原聲帶。</div>
+  </div>
   <nav class="tabs" role="tablist"><button role="tab" class="mobileonly" data-tab="why" aria-selected="false" data-en="Turn">本輪</button><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
   <div class="panel tabbody">
     <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
@@ -82,6 +90,8 @@
   <div class="btns"><button id="guideFill" class="hidden"></button><button id="guideNext"></button><button id="guideEnd"></button></div>
 </div>
 
+<script src="js/sfx.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/mood.js"></script>
 <script src="js/memory.js"></script>
 <script src="js/relationship.js"></script>

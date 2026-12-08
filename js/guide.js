@@ -42,7 +42,7 @@
   }
   setInterval(() => {
     if (step < 0 || intro.open) return;
-    if (STEPS[step].done && STEPS[step].done()) go(step + 1); else render();
+    if (STEPS[step].done && STEPS[step].done()) { Sound.play('pip'); go(step + 1); } else render();
   }, 300);
 
   $('guideNext').addEventListener('click', () => go(step + 1));

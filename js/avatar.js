@@ -25,8 +25,14 @@ const EXPR_LABEL = {
   disappointed: '失望', relaxed: '放鬆', lonely: '孤獨', comfortable: '安心'
 };
 
+let lastExpr = null;
 function drawAvatar(expr) {
   const feats = EXPR[expr] || EXPR.neutral;
+  const el = document.getElementById('avatar');
+  if (lastExpr && lastExpr !== expr && expr !== 'thinking' && lastExpr !== 'thinking') {   // 表情改變時臉會彈一下
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+  lastExpr = expr;
   const rect = ([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${FACE_C[c] || c}"/>`;
   document.getElementById('avatar').innerHTML =
     `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">` +

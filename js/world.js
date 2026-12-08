@@ -37,7 +37,7 @@ const World = (function () {
   const player = { x: 150, y: 170, face: 'right', moving: false, t: 0 };
   const chicks = [];
   for (let i = 0; i < 3; i++) {
-    chicks.push({ x: 130 + i * 30, y: 205 + (i % 2) * 12, tx: 150, ty: 215, wait: Math.random() * 2, dir: 1 });
+    chicks.push({ x: 130 + i * 30, y: 205 + (i % 2) * 12, tx: 150, ty: 215, wait: Math.random() * 2, dir: 1, hop: 0, peepAt: 0 });
   }
 
   // ----- 預先畫好背景 -----
@@ -115,14 +115,27 @@ const World = (function () {
     g.fillStyle = '#5e3818'; g.fillRect(BENCH.x + 2, BENCH.y + 9, 3, 3); g.fillRect(BENCH.x + BENCH.w - 5, BENCH.y + 9, 3, 3);
   })();
 
-  function drawTree(x, y) {
+  // 樹會依季節換顏色，樹冠隨風輕輕擺動
+  const TREE_PAL = [
+    { a: '#3f8f4a', b: '#58a85a', dots: '#f5a9c4' },   // 春：點點粉花
+    { a: '#2f8a3e', b: '#4ea852', dots: null },        // 夏
+    { a: '#c0602a', b: '#e09a3a', dots: '#a8402a' },   // 秋
+    { a: '#3d6b52', b: '#e8f0f4', dots: null }         // 冬：樹頂積雪
+  ];
+  function drawTree(x, y, i) {
+    const p = TREE_PAL[season];
+    const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 1.3 + i * 1.7) * 0.8);
     ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.beginPath(); ctx.ellipse(x, y + 6, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#7a4a26'; ctx.fillRect(x - 3, y - 4, 6, 10);
-    ctx.fillStyle = '#3f8f4a';
-    ctx.beginPath(); ctx.ellipse(x, y - 14, 15, 14, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#58a85a';
-    ctx.beginPath(); ctx.ellipse(x - 4, y - 18, 8, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.a;
+    ctx.beginPath(); ctx.ellipse(x + sway, y - 14, 15, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = p.b;
+    ctx.beginPath(); ctx.ellipse(x - 4 + sway, y - 18 - (season === 3 ? 3 : 0), season === 3 ? 11 : 8, season === 3 ? 5 : 7, 0, 0, Math.PI * 2); ctx.fill();
+    if (p.dots) {
+      ctx.fillStyle = p.dots;
+      [[-7, -12], [5, -20], [8, -9], [-2, -6], [-9, -21]].forEach(([dx, dy]) => ctx.fillRect(x + dx + sway, y + dy, 2, 2));
+    }
   }
 
   // 畫人物：x, y 是腳底中心
@@ -148,7 +161,7 @@ const World = (function () {
   const SHANE_PAL = { hat: '#d9783a', brim: '#b45f2a', skin: '#f2c7a0', shirt: '#3f8f8a', pants: '#3b4a6b', hair: '#5a3a22' };
 
   function drawChick(c) {
-    const x = Math.round(c.x), y = Math.round(c.y);
+    const x = Math.round(c.x), y = Math.round(c.y - (c.hop > 0 ? Math.abs(Math.sin(c.hop * 14)) * 3 : 0));
     ctx.fillStyle = 'rgba(0,0,0,0.15)';
     ctx.beginPath(); ctx.ellipse(x, y + 1, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fff8e6';
@@ -206,8 +219,10 @@ const World = (function () {
   }
   new ResizeObserver(resize).observe(canvas);
 
-  function update(dt, keys) {
+  function update(dt, keys, paused) {
     clock += dt;
+    updateFx(dt);
+    if (paused) return;
     let vx = 0, vy = 0;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) vx -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) vx += 1;
@@ -223,10 +238,25 @@ const World = (function () {
       if (!hits(player.x, ny)) player.y = ny;
       if (Math.abs(vx) >= Math.abs(vy) && vx !== 0) player.face = vx < 0 ? 'left' : 'right';
       else if (vy !== 0) player.face = vy < 0 ? 'up' : 'down';
+      const before = Math.floor(player.t * 7);
       player.t += dt;
+      const after = Math.floor(player.t * 7);
+      if (after !== before && after % 2 === 0) {
+        const g = groundAt(player.x, player.y);
+        if (onStep) onStep(g);
+        puff(player.x, player.y, g);
+      }
     }
     // 小雞亂走
     chicks.forEach((c) => {
+      c.hop = Math.max(0, c.hop - dt);
+      const px = c.x - player.x, py = c.y - player.y, pd = Math.sqrt(px * px + py * py);
+      if (pd < 16 && clock > c.peepAt) {                // 走太近，小雞嚇得跳開
+        c.tx = Math.max(110, Math.min(230, c.x + (px / (pd || 1)) * 30));
+        c.ty = Math.max(196, Math.min(230, c.y + (py / (pd || 1)) * 20));
+        c.wait = 2; c.hop = 0.45; c.peepAt = clock + 2.5;
+        if (onPeep) onPeep();
+      }
       c.wait -= dt;
       if (c.wait <= 0) {
         c.tx = 110 + Math.random() * 120; c.ty = 196 + Math.random() * 34;
@@ -234,7 +264,8 @@ const World = (function () {
       }
       const dx = c.tx - c.x, dy = c.ty - c.y;
       const d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 2) { c.x += (dx / d) * 14 * dt; c.y += (dy / d) * 14 * dt; c.dir = dx >= 0 ? 1 : -1; }
+      const sp = c.hop > 0 ? 45 : 14;
+      if (d > 2) { c.x += (dx / d) * sp * dt; c.y += (dy / d) * sp * dt; c.dir = dx >= 0 ? 1 : -1; }
     });
   }
 
@@ -246,7 +277,8 @@ const World = (function () {
 
     // 依腳底 y 排序，讓前後遮擋正確
     const items = [];
-    TREES.forEach(([x, y]) => items.push({ y: y + 6, fn: () => drawTree(x, y) }));
+    TREES.forEach(([x, y], i) => items.push({ y: y + 6, fn: () => drawTree(x, y, i) }));
+    dust.forEach((d) => items.push({ y: d.y - 20, fn: () => drawDust(d) }));
     chicks.forEach((c) => items.push({ y: c.y, fn: () => drawChick(c) }));
     const shaneFace = player.x < SHANE.x ? 'left' : 'right';
     const shaneBob = Math.sin(clock * 3) > 0.6 ? 1 : 0;
@@ -255,11 +287,20 @@ const World = (function () {
     items.push({ y: player.y, fn: () => drawPerson(player.x, player.y, PLAYER_PAL, player.face, walkFrame, 0) });
     items.sort((a, b) => a.y - b.y).forEach((it) => it.fn());
 
+    drawTint();
+    drawWeather();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(ox, oy);
+
+    // 謝恩思考中：頭上冒出思考泡泡，三個點輪流跳
+    if (thinking) { drawThinking(); drawEmotes(); return; }
+
     // 提示泡泡：謝恩有話想說時顯示「！」；靠近時顯示「E」（可以按 E 對話）
     if (!dialogOpen && (alertOn || nearShane())) {
       const label = alertOn ? (nearShane() ? 'E!' : '!') : 'E';
       const w = label.length > 1 ? 24 : 16;
-      const bx = Math.round(SHANE.x - w / 2), by = SHANE.y - 42;
+      const jump = REDUCED ? 0 : alertOn ? Math.round(Math.abs(Math.sin(clock * 5)) * 3) : Math.round(Math.sin(clock * 3));
+      const bx = Math.round(SHANE.x - w / 2), by = SHANE.y - 42 - jump;
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(bx - 1, by - 1, w + 2, 16);
       ctx.fillStyle = alertOn ? '#ffe27a' : '#fff6d8'; ctx.fillRect(bx, by, w, 14);
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(SHANE.x - 2, by + 14, 4, 3);
@@ -268,10 +309,176 @@ const World = (function () {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(label, SHANE.x, by + 8);
     }
+    drawEmotes();
   }
 
   let alertOn = false;
   function setAlert(v) { alertOn = !!v; }
 
-  return { update, draw, nearShane, setAlert };
+  // =====================================================
+  // 動畫效果：腳步塵土、天色、季節粒子、表情符號、思考泡泡
+  // =====================================================
+  const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let season = 0, minutes = 360, thinking = false, onStep = null, onPeep = null;
+  const dust = [], weather = [], emotes = [];
+
+  function groundAt(x, y) {
+    return ((y >= 144 && y <= 178) || (x >= 312 && x <= 336 && y >= 88 && y <= 148)) ? 'path' : 'grass';
+  }
+  function puff(x, y, g) {
+    if (REDUCED) return;
+    for (let i = 0; i < 3; i++) {
+      dust.push({ x: x + (Math.random() * 6 - 3), y: y - 1, vx: Math.random() * 16 - 8, vy: -Math.random() * 10 - 4, life: 0.35, max: 0.35,
+        c: g === 'path' ? '#e4cb95' : (season === 3 ? '#f4f8fa' : '#a6d283') });
+    }
+  }
+  function drawDust(d) {
+    ctx.globalAlpha = Math.max(0, d.life / d.max);
+    ctx.fillStyle = d.c;
+    ctx.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
+    ctx.globalAlpha = 1;
+  }
+
+  // ----- 季節粒子：春天花瓣、夏夜螢火蟲、秋天落葉、冬天下雪 -----
+  function spawnWeather(initial) {
+    const cw = canvas.width, ch = canvas.height;
+    const p = { x: Math.random() * cw, y: initial ? Math.random() * ch : -6, t: Math.random() * 10, kind: season };
+    if (season === 0) Object.assign(p, { vx: 8 + Math.random() * 6, vy: 10 + Math.random() * 6, c: Math.random() < 0.5 ? '#f7b8cf' : '#fde2ec' });
+    if (season === 1) Object.assign(p, { y: Math.random() * ch, vx: 0, vy: 0, c: '#e8f77a' });
+    if (season === 2) Object.assign(p, { vx: 6 + Math.random() * 8, vy: 14 + Math.random() * 8, c: ['#d8642a', '#e8a03a', '#b8402a'][Math.floor(Math.random() * 3)] });
+    if (season === 3) Object.assign(p, { vx: -3 + Math.random() * 6, vy: 12 + Math.random() * 10, c: '#ffffff', s: Math.random() < 0.3 ? 2 : 1 });
+    return p;
+  }
+  function weatherCount() {
+    if (REDUCED) return 0;
+    if (season === 1) return minutes >= 19 * 60 ? 14 : 0;
+    return season === 3 ? 45 : 18;
+  }
+  function updateFx(dt) {
+    for (let i = dust.length - 1; i >= 0; i--) {
+      const d = dust[i]; d.life -= dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 30 * dt;
+      if (d.life <= 0) dust.splice(i, 1);
+    }
+    const want = weatherCount();
+    while (weather.length < want) weather.push(spawnWeather(weather.length < want && clock < 1));
+    if (weather.length > want) weather.length = want;
+    for (let i = 0; i < weather.length; i++) {
+      const p = weather[i];
+      if (p.kind !== season) { weather[i] = spawnWeather(true); continue; }
+      p.t += dt;
+      if (season === 1) { p.x += Math.sin(p.t * 1.3 + i) * 8 * dt; p.y += Math.cos(p.t * 1.1 + i * 2) * 6 * dt; }
+      else { p.x += (p.vx + Math.sin(p.t * 2 + i) * 10) * dt; p.y += p.vy * dt; }
+      if (p.y > canvas.height + 6 || p.x > canvas.width + 6 || p.x < -6) weather[i] = spawnWeather(false);
+    }
+    for (let i = emotes.length - 1; i >= 0; i--) { emotes[i].t += dt; if (emotes[i].t > emotes[i].dur) emotes.splice(i, 1); }
+  }
+  function drawWeather() {
+    if (!weather.length) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    weather.forEach((p, i) => {
+      const x = Math.round(p.x), y = Math.round(p.y);
+      if (season === 1) {
+        const a = (Math.sin(p.t * 3 + i) + 1) / 2;
+        ctx.globalAlpha = 0.2 * a; ctx.fillStyle = p.c; ctx.fillRect(x - 2, y - 2, 5, 5);
+        ctx.globalAlpha = 0.5 + 0.5 * a; ctx.fillRect(x, y, 1, 1);
+      } else if (season === 3) {
+        ctx.globalAlpha = 0.9; ctx.fillStyle = p.c; ctx.fillRect(x, y, p.s, p.s);
+      } else {
+        ctx.globalAlpha = 0.9; ctx.fillStyle = p.c;
+        const flip = Math.sin(p.t * 4 + i) > 0;
+        ctx.fillRect(x, y, flip ? 2 : 1, flip ? 1 : 2);
+        if (season === 2) ctx.fillRect(x + 1, y + 1, 1, 1);
+      }
+    });
+    ctx.restore();
+  }
+
+  // ----- 天色：傍晚變橘、晚上變暗，房子窗戶亮燈 -----
+  const ramp = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+  function drawTint() {
+    const h = minutes / 60;
+    const dusk = ramp(16.5, 18.5, h) * (1 - ramp(19.5, 21, h)) * 0.22;
+    const night = Math.max(ramp(18.5, 21.5, h) * 0.55, (1 - ramp(6, 7.5, h)) * 0.3);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (night > 0.01) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(${Math.round(255 - 200 * night)},${Math.round(255 - 180 * night)},${Math.round(255 - 90 * night)},1)`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (dusk > 0.01) { ctx.fillStyle = `rgba(255,140,60,${dusk})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+    ctx.restore();
+    if (night > 0.2) {
+      const glow = Math.min(1, (night - 0.2) * 3);
+      ctx.fillStyle = `rgba(255,214,110,${0.9 * glow})`;
+      ctx.fillRect(HOUSE.x + 14, HOUSE.y + 34, 12, 12); ctx.fillRect(HOUSE.x + 54, HOUSE.y + 34, 12, 12);
+      ctx.fillStyle = '#7a4a26';
+      ctx.fillRect(HOUSE.x + 19, HOUSE.y + 34, 2, 12); ctx.fillRect(HOUSE.x + 14, HOUSE.y + 39, 12, 2);
+      ctx.fillRect(HOUSE.x + 59, HOUSE.y + 34, 2, 12); ctx.fillRect(HOUSE.x + 54, HOUSE.y + 39, 12, 2);
+      ctx.fillStyle = `rgba(255,214,110,${0.18 * glow})`;
+      ctx.fillRect(HOUSE.x + 10, HOUSE.y + 30, 20, 20); ctx.fillRect(HOUSE.x + 50, HOUSE.y + 30, 20, 20);
+    }
+  }
+
+  // ----- 謝恩頭上的表情：愛心、心碎、音符、汗滴、星星 -----
+  const HEART_PX = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+  const BROKEN_PX = ['.##.##.', '###.###', '##.####', '.##.##.', '..#.#..', '...#...'];
+  const NOTE_PX = ['..###', '..#.#', '..#.#', '###.#', '###..'];
+  const DROP_PX = ['.#.', '.#.', '###', '###', '.#.'];
+  const STAR_PX = ['..#..', '.###.', '#####', '.###.', '.#.#.'];
+  function px(mask, x, y, c, edge) {
+    mask.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') {
+      ctx.fillStyle = edge; ctx.fillRect(x + i - 1, y + j, 3, 1); ctx.fillRect(x + i, y + j - 1, 1, 3);
+    } });
+    mask.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] === '#') { ctx.fillStyle = c; ctx.fillRect(x + i, y + j, 1, 1); } });
+  }
+  function emote(kind) {
+    if (kind === 'love') for (let i = 0; i < 3; i++) emotes.push({ kind: 'heart', t: -i * 0.22, dur: 1.6, dx: (i - 1) * 7 });
+    else if (kind === 'hurt') emotes.push({ kind: 'broken', t: 0, dur: 1.6, dx: 0 });
+    else if (kind === 'note') for (let i = 0; i < 2; i++) emotes.push({ kind: 'note', t: -i * 0.3, dur: 1.5, dx: i ? 6 : -5 });
+    else if (kind === 'sad') emotes.push({ kind: 'drop', t: 0, dur: 1.4, dx: 8 });
+    else if (kind === 'spark') for (let i = 0; i < 4; i++) emotes.push({ kind: 'star', t: -i * 0.12, dur: 1.1, dx: Math.cos(i * 1.57) * 10 });
+    else if (kind === 'levelup') for (let i = 0; i < 6; i++) emotes.push({ kind: i % 2 ? 'star' : 'heart', t: -i * 0.1, dur: 1.8, dx: (i - 2.5) * 6 });
+  }
+  function drawEmotes() {
+    emotes.forEach((e) => {
+      if (e.t < 0) return;
+      const k = e.t / e.dur;
+      const a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
+      ctx.globalAlpha = Math.max(0, a);
+      const rise = REDUCED ? 6 : k * 18;
+      const x = Math.round(SHANE.x + e.dx - 3 + (REDUCED ? 0 : Math.sin(e.t * 5) * 2));
+      const y = Math.round(SHANE.y - 52 - rise);
+      if (e.kind === 'heart') px(HEART_PX, x, y, '#e0457b', '#5b2a1a');
+      if (e.kind === 'broken') px(BROKEN_PX, x + (k < 0.4 && !REDUCED ? Math.round(Math.sin(e.t * 40)) : 0), Math.round(SHANE.y - 56), '#8a5ab0', '#2e1a3a');
+      if (e.kind === 'note') px(NOTE_PX, x, y, '#4f8fc4', '#1e3a5a');
+      if (e.kind === 'drop') px(DROP_PX, x, Math.round(SHANE.y - 54 + k * 6), '#6cb4e8', '#1e3a5a');
+      if (e.kind === 'star') px(STAR_PX, x, y, '#f4c430', '#8b5a2b');
+      ctx.globalAlpha = 1;
+    });
+  }
+  function drawThinking() {
+    const bx = SHANE.x - 14, by = SHANE.y - 46 + (REDUCED ? 0 : Math.round(Math.sin(clock * 2)));
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(bx - 1, by - 1, 30, 14);
+    ctx.fillRect(SHANE.x - 5, by + 14, 4, 3); ctx.fillRect(SHANE.x - 2, by + 18, 2, 2);
+    ctx.fillStyle = '#fff6d8';
+    ctx.fillRect(bx, by, 28, 12);
+    ctx.fillRect(SHANE.x - 4, by + 15, 2, 1);
+    for (let i = 0; i < 3; i++) {
+      const on = Math.floor(clock * 4) % 4 === i;
+      ctx.fillStyle = on ? '#5b3a1a' : '#c9a26a';
+      ctx.fillRect(bx + 6 + i * 7, by + 5 - (on && !REDUCED ? 2 : 0), 3, 3);
+    }
+  }
+
+  function setEnv(m, s) { minutes = m; season = s; }
+  function setThinking(v) { thinking = !!v; }
+
+  return {
+    update, draw, nearShane, setAlert, setEnv, setThinking, emote,
+    set onStep(fn) { onStep = fn; }, set onPeep(fn) { onPeep = fn; }
+  };
 })();
