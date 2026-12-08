@@ -38,7 +38,10 @@ function loadMemories(arr, savedNextId) {
       importance: clamp(Math.round(Number(m.importance) || 3), 1, 5),
       day: Number.isFinite(m.day) ? m.day : 1,
       strength: clamp(Number.isFinite(m.strength) ? m.strength : 1, 0, 1),
-      valid: true
+      valid: true,
+      milestone: typeof m.milestone === 'string' ? m.milestone : '',
+      recallDay: Number.isFinite(m.recallDay) ? m.recallDay : 0,
+      followedUp: m.followedUp === true
     });
   });
   const maxId = memories.reduce((a, m) => Math.max(a, m.id), 0);
@@ -90,7 +93,8 @@ function considerMemory(candidate, intensity, changes, today) {
 
   const m = {
     id: nextMemoryId++, type: c.type, summary: c.summary, keywords: c.keywords,
-    emotion: c.emotion, importance, day: today, strength: 1, valid: true
+    emotion: c.emotion, importance, day: today, strength: 1, valid: true,
+    milestone: '', recallDay: 0, followedUp: false
   };
   memories.push(m);
   pruneMemories();
@@ -140,6 +144,7 @@ function retrieveMemories(text, today) {
   });
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, MAX_PROMPT_MEMORIES).map(({ m }) => ({
+    id: m.id,
     summary: m.summary,
     daysAgo: Math.max(0, today - m.day),
     emotion: m.emotion
@@ -148,4 +153,17 @@ function retrieveMemories(text, today) {
 
 function removeMemory(id) {
   memories = memories.filter((m) => m.id !== id);
+}
+
+// 共同回憶（里程碑）：由程式依規則建立，不經過 Gemini，所以不會虛構。
+// 同一個里程碑只會記一次。
+function addMilestoneMemory(milestoneId, summary, importance, emotion, keywords, today) {
+  if (memories.some((m) => m.milestone === milestoneId)) return null;
+  const m = {
+    id: nextMemoryId++, type: 'shared', summary, keywords, emotion, importance,
+    day: today, strength: 1, valid: true, milestone: milestoneId, recallDay: 0, followedUp: false
+  };
+  memories.push(m);
+  pruneMemories();
+  return m;
 }

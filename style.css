@@ -125,3 +125,17 @@ button:active:not(:disabled) { transform: translateY(2px); }
   .dialog { height: 72%; }
   #avatar { width: 56px; height: 56px; }
 }
+
+/* ===== 關係面板、示範面板 ===== */
+.relhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.stagename { font-size: 22px; font-weight: bold; }
+.track { display: flex; gap: 6px; }
+.dot { width: 16px; height: 16px; border: 3px solid #8b5a2b; background: #d9b97a; border-radius: 2px; }
+.dot.on { background: #e0457b; }
+.fill.resent { background: #7a4a8a; }
+.milestones { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.badge { font-size: 12px; padding: 3px 6px; border: 2px dashed #c99a5b; border-radius: 4px; color: #9a7a4a; }
+.badge.got { border-style: solid; border-color: #8b5a2b; background: #fff6d8; color: #5b3a1a; }
+.demo { background: #e9dcc0; }
+.demobtns { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.demobtns button { font-size: 14px; padding: 6px 10px; text-align: left; }

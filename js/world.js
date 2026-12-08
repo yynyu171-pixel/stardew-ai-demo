@@ -224,18 +224,23 @@ const World = (function () {
     items.push({ y: player.y, fn: () => drawPerson(player.x, player.y, PLAYER_PAL, player.face, walkFrame, 0) });
     items.sort((a, b) => a.y - b.y).forEach((it) => it.fn());
 
-    // 靠近謝恩時的提示泡泡
-    if (!dialogOpen && nearShane()) {
-      const bx = SHANE.x - 8, by = SHANE.y - 42;
-      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(bx - 1, by - 1, 18, 16);
-      ctx.fillStyle = '#fff6d8'; ctx.fillRect(bx, by, 16, 14);
+    // 提示泡泡：謝恩有話想說時顯示「！」；靠近時顯示「E」（可以按 E 對話）
+    if (!dialogOpen && (alertOn || nearShane())) {
+      const label = alertOn ? (nearShane() ? 'E!' : '!') : 'E';
+      const w = label.length > 1 ? 24 : 16;
+      const bx = Math.round(SHANE.x - w / 2), by = SHANE.y - 42;
+      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(bx - 1, by - 1, w + 2, 16);
+      ctx.fillStyle = alertOn ? '#ffe27a' : '#fff6d8'; ctx.fillRect(bx, by, w, 14);
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(SHANE.x - 2, by + 14, 4, 3);
       ctx.fillStyle = '#5b3a1a';
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('E', SHANE.x, by + 8);
+      ctx.fillText(label, SHANE.x, by + 8);
     }
   }
 
-  return { update, draw, nearShane };
+  let alertOn = false;
+  function setAlert(v) { alertOn = !!v; }
+
+  return { update, draw, nearShane, setAlert };
 })();

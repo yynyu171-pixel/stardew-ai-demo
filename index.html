@@ -64,6 +64,11 @@
 
     <aside class="side">
       <div class="panel">
+        <div class="title">與謝恩的關係 <small>由程式計算，獨立於原版好感度</small></div>
+        <div id="rel"></div>
+      </div>
+
+      <div class="panel">
         <div class="title">謝恩的情緒 <small>由程式計算，不是 AI 自己決定</small></div>
         <div id="mood" class="mood"></div>
         <div class="small">黑色細線是這項情緒平常的基準值。</div>
@@ -80,6 +85,18 @@
         <div class="small">記憶只存在你的瀏覽器裡，不會上傳。可以隨時刪除。</div>
         <div class="btns"><button id="resetSlot">重設此存檔</button></div>
       </div>
+
+      <div class="panel demo">
+        <div class="title">示範用快轉 <small>不呼叫 AI；規則與真實對話完全相同</small></div>
+        <div class="small">真實的關係要花很多天才會改變，這裡讓 Demo 可以快速看到過程。</div>
+        <div class="demobtns">
+          <button id="demoSkip">快轉一天（沒有互動）</button>
+          <button id="demoDay">示範一天（關心＋陪伴）</button>
+          <button id="demoWeek">示範 7 天（每天關心＋陪伴）</button>
+          <button id="demoHurt">示範：說了傷人的話</button>
+          <button id="demoApology">示範：道歉</button>
+        </div>
+      </div>
     </aside>
   </main>
 
@@ -91,6 +108,7 @@
 
 <script src="js/mood.js"></script>
 <script src="js/memory.js"></script>
+<script src="js/relationship.js"></script>
 <script src="js/avatar.js"></script>
 <script src="js/world.js"></script>
 <script src="js/main.js"></script>

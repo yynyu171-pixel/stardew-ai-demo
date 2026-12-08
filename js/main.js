@@ -1,5 +1,5 @@
 // =====================================================
-// 主程式：存檔、時鐘、對話、畫面更新
+// 主程式：存檔、時鐘、對話、主動互動、畫面更新
 // =====================================================
 
 const MAX_USER_TURNS = 12;
@@ -19,7 +19,8 @@ const TEXT = {
   toofast: '傳送太頻繁了，請稍等一下再試。',
   config: '伺服器設定有問題，請通知開發者。',
   limit: '本次對話已達上限，請關閉對話後重新開啟。',
-  opening: '（謝恩抬頭看了你一眼。）'
+  opening: '（謝恩抬頭看了你一眼。）',
+  openingInitiative: '（謝恩似乎有話想對你說。）'
 };
 
 // ----- 存檔狀態 -----
@@ -32,6 +33,7 @@ let history = [];
 let busy = false;
 let lastFailed = false;
 let dialogOpen = false;
+let dialogSession = 0;               // 每次開關對話就加一，用來丟掉過期的回應
 const keys = new Set();
 
 const $ = (id) => document.getElementById(id);
@@ -46,11 +48,8 @@ const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '�
 const pad = (n) => String(n).padStart(2, '0');
 
 function dateParts(day) {
-  return {
-    season: SEASONS[Math.floor((day - 1) / 28) % 4],
-    dom: ((day - 1) % 28) + 1,
-    weekday: WEEKDAYS[(day - 1) % 7]
-  };
+  const seasonIdx = Math.floor((day - 1) / 28) % 4;
+  return { seasonIdx, season: SEASONS[seasonIdx], dom: ((day - 1) % 28) + 1, weekday: WEEKDAYS[(day - 1) % 7] };
 }
 function timeText(m) {
   const h = Math.floor(m / 60), mm = m % 60;
@@ -70,22 +69,42 @@ function showToast(text) {
   $toast.textContent = text;
   $toast.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $toast.classList.add('hidden'), 3500);
+  toastTimer = setTimeout(() => $toast.classList.add('hidden'), 4000);
 }
 
-// 新的一天：情緒恢復 30%、記憶淡化、日期加一
-function newDay(reasonText) {
+// 新的一天：關係自然變化、情緒恢復 30%、記憶淡化、檢查謝恩要不要主動開口
+// quiet 為 true 時不顯示提示、不存檔（示範面板連續快轉用）
+function newDay(reasonText, quiet) {
+  const nextDay = S.day + 1;
+  const relLines = relationshipDaily(nextDay);
   recoverMood(DAY_RECOVER);
   repeat = { intent: null, count: 0 };
   const lost = fadeMemories();
-  S.day += 1;
+  const hadPending = !!R.pending;
+  R.pending = null;                          // 前一天沒理會的主動互動，隔天就過期
+  S.day = nextDay;
   S.minutes = START_MINUTES;
-  let msg = `${reasonText}現在是 ${dateParts(S.day).season}季 ${dateParts(S.day).dom} 日。`;
+  const st = updateStage(S.day);
+
+  const dp = dateParts(S.day);
+  const init = checkInitiative(S.day, dp.seasonIdx, dp.dom);
+
+  if (quiet) return { relLines, st, init };
+
+  let msg = `${reasonText}現在是${dp.season}季 ${dp.dom} 日。`;
   if (lost.length) msg += `謝恩淡忘了 ${lost.length} 件小事。`;
+  if (st.to !== st.from) msg += `關係變成「${REL_STAGES[st.to].name}」。`;
+  if (init) msg += '謝恩好像有話想對你說。';
   showToast(msg);
-  $why.textContent = '新的一天開始了：各項情緒往平常的基準值回復了 30%，普通的記憶也變得比較模糊。';
+
+  let why = '新的一天開始了：情緒往基準值回復 30%，普通的記憶變模糊。';
+  if (relLines.length) why += '\n關係：' + relLines.join('；') + '。';
+  if (hadPending) why += '\n昨天謝恩想說的話，你沒有理會，他就沒再提了（不會被懲罰）。';
+  if (init) why += '\n主動互動：符合條件，謝恩頭上出現「！」。你按 E 同意之後才會呼叫 AI。';
+  $why.textContent = why;
   saveState();
   renderAll();
+  return { relLines, st, init };
 }
 
 // 遊戲內時間前進（對話中暫停）
@@ -94,13 +113,8 @@ function tickClock(dt) {
   while (clockAccum >= REAL_SECONDS_PER_TICK) {
     clockAccum -= REAL_SECONDS_PER_TICK;
     S.minutes += 10;
-    if (S.minutes % 60 === 0) {
-      recoverMood(HOUR_RECOVER);         // 每個整點，情緒往基準值回 3%
-    }
-    if (S.minutes >= END_MINUTES) {
-      newDay('夜深了，你睡著了。');
-      return;
-    }
+    if (S.minutes % 60 === 0) recoverMood(HOUR_RECOVER);   // 每個整點，情緒往基準值回 3%
+    if (S.minutes >= END_MINUTES) { newDay('夜深了，你睡著了。'); return; }
     renderHud();
     if (S.minutes % 60 === 0) { saveState(); renderMood(); }
   }
@@ -112,7 +126,7 @@ function tickClock(dt) {
 function saveState() {
   try {
     localStorage.setItem(SAVE_KEY + slot, JSON.stringify({
-      v: 2, day: S.day, minutes: S.minutes, mood, memories, nextId: nextMemoryId
+      v: 3, day: S.day, minutes: S.minutes, mood, memories, nextId: nextMemoryId, rel: R
     }));
     localStorage.setItem(SLOT_KEY, String(slot));
   } catch (e) { /* 存不了就算了，不影響遊玩 */ }
@@ -124,6 +138,7 @@ function loadSlot(n) {
   clockAccum = 0;
   resetMood();
   resetMemories();
+  resetRel();
   try {
     const raw = localStorage.getItem(SAVE_KEY + n);
     if (raw) {
@@ -132,9 +147,10 @@ function loadSlot(n) {
       if (Number.isFinite(d.minutes) && d.minutes >= START_MINUTES && d.minutes < END_MINUTES) S.minutes = d.minutes;
       loadMood(d.mood);
       loadMemories(d.memories, d.nextId);
+      loadRel(d.rel);
     }
   } catch (e) {
-    resetMood(); resetMemories();
+    resetMood(); resetMemories(); resetRel();
     S = { day: 1, minutes: START_MINUTES };
     showToast('這個存檔讀取失敗，已使用全新的存檔。');
   }
@@ -145,13 +161,52 @@ function resetCurrentSlot() {
   clockAccum = 0;
   resetMood();
   resetMemories();
+  resetRel();
   saveState();
   $why.textContent = `存檔 ${slot} 已重設。`;
   renderAll();
 }
 
 // =====================================================
-// 三、畫面更新
+// 三、玩家的一次互動：情緒、關係、共同回憶（真實對話與示範面板共用同一套規則）
+// =====================================================
+function processPlayerIntent(intent, intensity) {
+  const pre = Object.assign({}, mood);
+  const moodChanges = applyIntent(intent, intensity);
+  const rel = applyRelationship(intent, intensity);
+  R.lastTalkDay = S.day;
+  const ms = detectMilestones(intent, intensity, pre, S.day);
+  const st = updateStage(S.day);
+  return { intent, intensity, moodChanges, rel, ms, st };
+}
+
+// 說明這一輪發生了什麼（HAII：讓使用者看得到 AI 與程式各做了什麼）
+function explain(res, mem, demo) {
+  const lines = [];
+  lines.push(`${demo ? '（示範）' : 'AI '}對這句話的判斷：${INTENT_NAME[res.intent]}（${INTENSITY_NAME[res.intensity]}）。`);
+  lines.push(res.moodChanges.length
+    ? '情緒：' + res.moodChanges.map((c) => `${NAME[c.k]} ${c.d > 0 ? '+' : ''}${c.d}`).join('、') + '。'
+    : '情緒：這類互動不會改變情緒數值。');
+  const RN = { trust: '信任', familiarity: '熟悉', resentment: '不滿' };
+  lines.push(res.rel.changes.length
+    ? '關係：' + res.rel.changes.map((c) => `${RN[c.k]} ${c.d > 0 ? '+' : ''}${c.d}`).join('、') + '。'
+    : '關係：數值沒有變化。');
+  res.rel.notes.forEach((n) => lines.push('　' + n));
+  if (res.st.to > res.st.from) lines.push(`關係階段升級：${REL_STAGES[res.st.from].name} → ${REL_STAGES[res.st.to].name}`);
+  if (res.st.to < res.st.from) lines.push(`關係階段下降：${REL_STAGES[res.st.from].name} → ${REL_STAGES[res.st.to].name}`);
+  res.ms.forEach((m) => lines.push(`新的共同回憶：「${m.text}」`));
+  if (mem) {
+    if (mem.action === 'saved') lines.push(`記憶：新增（重要度 ${mem.importance}）「${mem.memory.summary}」`);
+    else if (mem.action === 'merged') lines.push(`記憶：與舊記憶合併並更新（重要度 ${mem.importance}）「${mem.memory.summary}」`);
+    else if (mem.action === 'skipped') lines.push(`記憶：AI 提出候選，但程式判斷重要度只有 ${mem.importance}，不值得保存。`);
+    else lines.push('記憶：這句話沒有需要記住的內容。');
+  }
+  $why.textContent = lines.join('\n');
+  if (res.st.to !== res.st.from) showToast(`關係變成「${REL_STAGES[res.st.to].name}」`);
+}
+
+// =====================================================
+// 四、畫面更新
 // =====================================================
 function renderMood() {
   const box = $('mood');
@@ -170,6 +225,70 @@ function renderMood() {
   if (!busy) drawAvatar(expr);
 }
 
+const UNMET_TEXT = {
+  familiarity: (u) => `熟悉度到 ${u.need}（目前 ${Math.round(u.have)}）`,
+  trust: (u) => `信任度到 ${u.need}（目前 ${Math.round(u.have)}）`,
+  resentment: (u) => `不滿降到 ${u.need} 以下（目前 ${Math.round(u.have)}）`,
+  positives: (u) => `正向的共同回憶 ${u.need} 件（目前 ${u.have}）`,
+  talkDays: (u) => `有互動的天數 ${u.need} 天（目前 ${u.have}）`
+};
+
+function renderRelationship() {
+  const box = $('rel');
+  box.innerHTML = '';
+
+  const head = document.createElement('div'); head.className = 'relhead';
+  const name = document.createElement('div'); name.className = 'stagename';
+  name.textContent = REL_STAGES[R.stage].name;
+  const track = document.createElement('div'); track.className = 'track';
+  REL_STAGES.forEach((s, i) => {
+    const dot = document.createElement('span');
+    dot.className = 'dot' + (i <= R.stage ? ' on' : '');
+    dot.title = s.name;
+    track.appendChild(dot);
+  });
+  head.appendChild(name); head.appendChild(track);
+  box.appendChild(head);
+
+  const bars = document.createElement('div'); bars.className = 'mood';
+  [['trust', '信任', ''], ['familiarity', '熟悉', ''], ['resentment', '不滿', ' resent']].forEach(([k, n, cls]) => {
+    const l = document.createElement('div'); l.textContent = n;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const fill = document.createElement('div'); fill.className = 'fill' + cls; fill.style.width = R[k] + '%';
+    bar.appendChild(fill);
+    const v = document.createElement('div'); v.className = 'val'; v.textContent = Math.round(R[k]);
+    bars.appendChild(l); bars.appendChild(bar); bars.appendChild(v);
+  });
+  box.appendChild(bars);
+
+  const next = document.createElement('div'); next.className = 'small';
+  if (R.stage < REL_STAGES.length - 1) {
+    const target = REL_STAGES[R.stage + 1];
+    const um = unmetReq(target.req, 0);
+    next.textContent = um.length
+      ? `升到「${target.name}」還需要：` + um.map((u) => UNMET_TEXT[u.k](u)).join('；') + '。'
+      : `升到「${target.name}」的條件已達成（每天最多升一階）。`;
+  } else {
+    next.textContent = '已經是最高階段。關係仍可能因為長期忽視或衝突而下降。';
+  }
+  box.appendChild(next);
+
+  const di = R.dayInfo;
+  const caps = document.createElement('div'); caps.className = 'small';
+  caps.textContent = `今天已增加：信任 ${round1(di.trustGain)}／${REL_CAPS.trust}、熟悉 ${round1(di.famGain)}／${REL_CAPS.familiarity}（每天都有上限，避免刷關係）`;
+  box.appendChild(caps);
+
+  const ms = document.createElement('div'); ms.className = 'milestones';
+  Object.keys(MILESTONES).forEach((id) => {
+    const b = document.createElement('span');
+    const got = R.milestones[id] !== undefined;
+    b.className = 'badge' + (got ? ' got' : '');
+    b.textContent = got ? `✓ ${MILESTONES[id].text}（第 ${R.milestones[id]} 天）` : '？ 尚未發生';
+    ms.appendChild(b);
+  });
+  box.appendChild(ms);
+}
+
 function renderMemories() {
   const box = $('memories');
   box.innerHTML = '';
@@ -186,11 +305,11 @@ function renderMemories() {
     const item = document.createElement('div'); item.className = 'mem';
     const top = document.createElement('div'); top.className = 'memtop';
     const tag = document.createElement('span'); tag.className = 'tag';
-    tag.textContent = MEMORY_TYPES[m.type];
+    tag.textContent = m.milestone ? '共同回憶' : MEMORY_TYPES[m.type];
     const stars = document.createElement('span'); stars.className = 'stars';
     stars.textContent = '★'.repeat(m.importance) + '☆'.repeat(5 - m.importance);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '刪除';
-    del.addEventListener('click', () => { removeMemory(m.id); saveState(); renderMemories(); });
+    del.addEventListener('click', () => { removeMemory(m.id); saveState(); renderMemories(); renderRelationship(); });
     top.appendChild(tag); top.appendChild(stars); top.appendChild(del);
     const text = document.createElement('div'); text.className = 'memtext'; text.textContent = m.summary;
     const meta = document.createElement('div'); meta.className = 'memmeta';
@@ -203,6 +322,7 @@ function renderMemories() {
 
 function renderAll() {
   renderHud();
+  renderRelationship();
   renderMood();
   renderMemories();
 }
@@ -231,64 +351,30 @@ function setBusy(v) {
   if (!v && dialogOpen) $input.focus();
 }
 
-// 說明這一輪發生了什麼（HAII：讓使用者看得到 AI 與程式各做了什麼）
-function explain(intent, intensity, changes, mem) {
-  let s = `AI 對你這句話的判斷：${INTENT_NAME[intent]}（${INTENSITY_NAME[intensity]}）。`;
-  s += changes.length
-    ? '程式依規則調整情緒：' + changes.map((c) => `${NAME[c.k]} ${c.d > 0 ? '+' : ''}${c.d}`).join('、') + '。'
-    : '依規則，這類互動不會改變情緒數值。';
-  if (mem.action === 'saved') s += `\n記憶：新增（重要度 ${mem.importance}）「${mem.memory.summary}」`;
-  else if (mem.action === 'merged') s += `\n記憶：與舊記憶合併並更新（重要度 ${mem.importance}）「${mem.memory.summary}」`;
-  else if (mem.action === 'skipped') s += `\n記憶：AI 提出候選，但程式判斷重要度只有 ${mem.importance}，不值得保存。`;
-  else s += '\n記憶：這句話沒有需要記住的內容。';
-  $why.textContent = s;
-}
-
 // =====================================================
-// 四、對話
+// 五、對話與主動互動
 // =====================================================
 function userTurns() { return history.filter((m) => m.role === 'user').length; }
 
-async function requestReply() {
-  setBusy(true);
-  lastFailed = false;
-  $retry.classList.add('hidden');
-  setStatus(TEXT.thinking, false);
-
-  const lastUserText = history[history.length - 1].text;
-  const related = retrieveMemories(lastUserText, S.day);   // 程式先挑出最相關的最多 3 筆
-
+async function callApi(extra) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT);
   try {
     const r = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: history, moodSummary: moodSummary(), memories: related }),
+      body: JSON.stringify(Object.assign({
+        messages: history, moodSummary: moodSummary(), relationship: relationshipSummary()
+      }, extra)),
       signal: ctrl.signal
     });
     let data = {};
     try { data = await r.json(); } catch (e) {}
-    if (r.ok && data.reply) {
-      history.push({ role: 'npc', text: data.reply });
-      addBubble('npc', data.reply);
-      setStatus('', false);
-      const intent = INTENT_NAME[data.playerIntent] ? data.playerIntent : 'neutral';
-      const intensity = [1, 2, 3].includes(data.intensity) ? data.intensity : 2;
-      const changes = applyIntent(intent, intensity);
-      const mem = considerMemory(data.memory, intensity, changes, S.day);
-      saveState();
-      explain(intent, intensity, changes, mem);
-      renderMemories();
-    } else {
-      fail(data.error);
-    }
+    return { ok: r.ok && !!data.reply, data };
   } catch (e) {
-    fail(e && e.name === 'AbortError' ? 'timeout' : 'network');
+    return { ok: false, data: { error: e && e.name === 'AbortError' ? 'timeout' : 'network' } };
   } finally {
     clearTimeout(timer);
-    setBusy(false);
-    renderMood();
   }
 }
 
@@ -296,6 +382,86 @@ function fail(code) {
   lastFailed = true;
   setStatus(TEXT[code] || TEXT.failed, true);
   $retry.classList.remove('hidden');
+}
+
+// 玩家說話 → 一般回應
+async function requestReply() {
+  const sess = dialogSession;
+  setBusy(true);
+  lastFailed = false;
+  $retry.classList.add('hidden');
+  setStatus(TEXT.thinking, false);
+
+  const lastUserText = history[history.length - 1].text;
+  const related = retrieveMemories(lastUserText, S.day).map((m) => ({ summary: m.summary, daysAgo: m.daysAgo, emotion: m.emotion, id: m.id }));
+  const moment = pickRecallMoment(S.day);       // 偶爾才會挑一件共同回憶，讓謝恩「可以」順口提起
+  if (moment && !related.some((r) => r.id === moment.id)) {
+    related.push({ summary: moment.summary, daysAgo: Math.max(0, S.day - moment.day), emotion: moment.emotion, optional: true });
+  }
+  const payloadMemories = related.map(({ summary, daysAgo, emotion, optional }) => ({ summary, daysAgo, emotion, optional }));
+
+  const { ok, data } = await callApi({ memories: payloadMemories });
+  if (sess !== dialogSession) { busy = false; $send.disabled = false; $input.disabled = false; return; }
+
+  if (ok) {
+    history.push({ role: 'npc', text: data.reply });
+    addBubble('npc', data.reply);
+    setStatus('', false);
+    const intent = INTENT_NAME[data.playerIntent] ? data.playerIntent : 'neutral';
+    const intensity = [1, 2, 3].includes(data.intensity) ? data.intensity : 2;
+    const res = processPlayerIntent(intent, intensity);
+    const mem = considerMemory(data.memory, intensity, res.moodChanges, S.day);
+    saveState();
+    explain(res, mem, false);
+    renderRelationship();
+    renderMemories();
+  } else {
+    fail(data.error);
+  }
+  setBusy(false);
+  renderMood();
+}
+
+// 謝恩主動開口：玩家按 E 同意之後才會呼叫 AI
+async function requestInitiative() {
+  const p = R.pending;
+  if (!p) return;
+  const init = { topic: p.topic, gap: p.gap, name: p.name, daysAgo: 0, summary: '' };
+  let mem = null;
+  if (p.topic === 'followup' || p.topic === 'reminisce') {
+    mem = memories.find((m) => m.id === p.memId);
+    if (!mem) {                                   // 那筆記憶已被刪除或淡忘，就不要硬提
+      R.pending = null; saveState(); renderAll();
+      setStatus('', false);
+      return;
+    }
+    init.summary = mem.summary;
+    init.daysAgo = Math.max(0, S.day - mem.day);
+  }
+
+  const sess = dialogSession;
+  setBusy(true);
+  lastFailed = false;
+  $retry.classList.add('hidden');
+  setStatus(TEXT.thinking, false);
+
+  const { ok, data } = await callApi({ messages: [], memories: [], initiative: init });
+  if (sess !== dialogSession) { busy = false; $send.disabled = false; $input.disabled = false; return; }
+
+  if (ok) {
+    history.push({ role: 'npc', text: data.reply });
+    addBubble('npc', data.reply);
+    setStatus('', false);
+    if (mem) { if (p.topic === 'followup') mem.followedUp = true; if (p.topic === 'reminisce') mem.recallDay = S.day; }
+    R.pending = null;                              // 主動互動只算一次，冷卻已從觸發那天開始計算
+    saveState();
+    $why.textContent = '謝恩主動開口（主動互動）。這一輪只是他說話，不會改變情緒或關係數值。';
+    renderAll();
+  } else {
+    fail(data.error);
+  }
+  setBusy(false);
+  renderMood();
 }
 
 function send() {
@@ -306,40 +472,78 @@ function send() {
   $input.value = '';
   history.push({ role: 'user', text });
   addBubble('user', text);
+  R.turnsSinceRecall += 1;
   requestReply();
 }
 
 function openDialog() {
   if (dialogOpen) return;
   dialogOpen = true;
+  dialogSession += 1;
   keys.clear();
   history = [];
   $log.innerHTML = '';
-  addBubble('sys', TEXT.opening);
+  addBubble('sys', R.pending ? TEXT.openingInitiative : TEXT.opening);
   setStatus('', false);
   $retry.classList.add('hidden');
   $dialog.classList.remove('hidden');
   setBusy(false);
   $input.focus();
+  if (R.pending) requestInitiative();
 }
 
 function closeDialog() {
   if (!dialogOpen) return;
   dialogOpen = false;
-  history = [];                       // 關閉就清除短期對話紀錄（長期記憶與情緒會保留）
+  dialogSession += 1;
+  history = [];                       // 關閉就清除短期對話紀錄（長期記憶、情緒、關係會保留）
   $dialog.classList.add('hidden');
+  busy = false;
+  $send.disabled = false; $input.disabled = false;
   drawAvatar(currentExpression());
 }
 
 // =====================================================
-// 五、事件與主迴圈
+// 六、示範面板（只為了 Demo 能在短時間內展示長期變化，規則與真實對話完全相同）
+// =====================================================
+function demoIntent(intent, intensity) {
+  if (dialogOpen) closeDialog();
+  const res = processPlayerIntent(intent, intensity);
+  saveState();
+  explain(res, null, true);
+  renderAll();
+}
+function demoGoodDay(quiet) {
+  processPlayerIntent('care', 2);
+  processPlayerIntent('companionship', 2);
+  return newDay('（示範）度過了一個有互動的日子。', quiet);
+}
+$('demoSkip').addEventListener('click', () => { if (dialogOpen) closeDialog(); newDay('（示範）快轉一天，沒有互動。'); });
+$('demoDay').addEventListener('click', () => { if (dialogOpen) closeDialog(); demoGoodDay(false); });
+$('demoWeek').addEventListener('click', () => {
+  if (dialogOpen) closeDialog();
+  const start = R.stage;
+  for (let i = 0; i < 7; i++) demoGoodDay(true);
+  saveState();
+  renderAll();
+  const dp = dateParts(S.day);
+  showToast(`（示範）連續 7 天關心與陪伴。現在是${dp.season}季 ${dp.dom} 日，關係：${REL_STAGES[start].name} → ${REL_STAGES[R.stage].name}。`);
+  $why.textContent = '（示範）連續 7 天，每天都有關心與陪伴。可以看到：信任與熟悉度每天都有增加上限，關係階段也是一階一階慢慢升上去。';
+});
+$('demoHurt').addEventListener('click', () => demoIntent('hurtful', 3));
+$('demoApology').addEventListener('click', () => demoIntent('apology', 2));
+
+// =====================================================
+// 七、事件與主迴圈
 // =====================================================
 $send.addEventListener('click', send);
 $input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); }
 });
 $retry.addEventListener('click', () => {
-  if (!busy && lastFailed && history.length && history[history.length - 1].role === 'user') requestReply();
+  if (busy || !lastFailed) return;
+  if (!history.length && R.pending) requestInitiative();
+  else if (history.length && history[history.length - 1].role === 'user') requestReply();
 });
 $('closeDialog').addEventListener('click', closeDialog);
 $('talkBtn').addEventListener('click', () => { if (World.nearShane()) openDialog(); });
@@ -348,7 +552,7 @@ $('sleep').addEventListener('click', () => {
   newDay('你上床睡覺了。');
 });
 $('resetSlot').addEventListener('click', () => {
-  if (confirm(`確定要重設存檔 ${slot} 嗎？謝恩的情緒與記憶都會清除。`)) resetCurrentSlot();
+  if (confirm(`確定要重設存檔 ${slot} 嗎？謝恩的情緒、關係與記憶都會清除。`)) resetCurrentSlot();
 });
 $('slot').addEventListener('change', (e) => {
   if (dialogOpen) closeDialog();
@@ -356,7 +560,7 @@ $('slot').addEventListener('change', (e) => {
   loadSlot(parseInt(e.target.value, 10));
   saveState();
   renderAll();
-  $why.textContent = `已切換到存檔 ${slot}。每個存檔的情緒與記憶互相獨立。`;
+  $why.textContent = `已切換到存檔 ${slot}。每個存檔的情緒、關係與記憶互相獨立。`;
   e.target.blur();
 });
 
@@ -376,6 +580,7 @@ window.addEventListener('beforeunload', saveState);
 document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
 
 let lastTime = performance.now();
+let lastTalkLabel = '';
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
@@ -383,8 +588,11 @@ function frame(now) {
     tickClock(dt);
     World.update(dt, keys);
   }
+  World.setAlert(!!R.pending);
   World.draw(dialogOpen);
   $('talkBtn').disabled = dialogOpen || !World.nearShane();
+  const label = R.pending ? '對話 (E) ！' : '對話 (E)';
+  if (label !== lastTalkLabel) { $('talkBtn').textContent = label; lastTalkLabel = label; }
   requestAnimationFrame(frame);
 }
 

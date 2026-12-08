@@ -1,10 +1,10 @@
 // Vercel 後端函式：網址是 /api/chat
-// 負責把玩家的對話、目前情緒摘要、相關記憶送給 Gemini，
+// 負責把玩家的對話、目前情緒摘要、關係階段、相關記憶（或主動互動主題）送給 Gemini，
 // 並把「謝恩的回應」「AI 對玩家話語的標籤」「是否有值得記住的內容」傳回網頁。
-// 情緒數值與記憶的保存、淘汰、檢索，全部由網頁端的程式決定，AI 不能修改。
+// 情緒、關係數值與記憶的保存、淘汰、檢索，全部由網頁端的程式決定，AI 不能修改。
 // API Key 只存在 Vercel 的環境變數，不會出現在網頁或 GitHub。
 
-const { buildSystemPrompt, INTENTS, MEMORY_TYPES, EMOTION_NAMES } = require('./_shane.js');
+const { buildSystemPrompt, cleanInitiative, INTENTS, MEMORY_TYPES, EMOTION_NAMES } = require('./_shane.js');
 
 // ===== 設定值（模型名稱放在環境變數，不寫死）=====
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -84,8 +84,17 @@ module.exports = async (req, res) => {
     .filter((m) => m.text.length > 0)
     .slice(-MAX_MESSAGES);
 
-  // 必須從玩家的話開始，且最後一則必須是玩家的話
-  while (messages.length && messages[0].role !== 'user') messages.shift();
+  // 主動互動：謝恩先開口，玩家還沒說話
+  const initiative = cleanInitiative(body.initiative);
+  const OPENING_USER_TURN = '（玩家走近了你。）';
+
+  // 對話必須從玩家的話開始：若開頭是謝恩的話（主動互動的開場白），補上一句玩家走近的描述
+  if (messages.length && messages[0].role === 'npc') {
+    messages.unshift({ role: 'user', text: OPENING_USER_TURN });
+  }
+  if (!messages.length && initiative) {
+    messages = [{ role: 'user', text: OPENING_USER_TURN }];
+  }
   if (!messages.length || messages[messages.length - 1].role !== 'user') {
     return res.status(400).json({ error: 'bad_request' });
   }
@@ -96,7 +105,7 @@ module.exports = async (req, res) => {
   }));
 
   const payload = {
-    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories) }] },
+    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories, body.relationship, initiative) }] },
     contents,
     generationConfig: {
       temperature: 0.9,

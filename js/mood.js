@@ -21,9 +21,10 @@ const DELTAS = {
   care:          { lonely: -6, comfortable: 6, happy: 3, sad: -2 },
   companionship: { lonely: -8, comfortable: 5, relaxed: 3 },
   hurtful:       { angry: 6, disappointed: 6, sad: 3, comfortable: -5, happy: -3 },
-  dismissive:    { disappointed: 4, lonely: 4, sad: 2, comfortable: -2 }
+  dismissive:    { disappointed: 4, lonely: 4, sad: 2, comfortable: -2 },
+  apology:       { angry: -3, disappointed: -3, comfortable: 2 }
 };
-const INTENT_NAME = { care: '關心', companionship: '陪伴', hurtful: '傷人', dismissive: '冷淡', joking: '玩笑', neutral: '普通' };
+const INTENT_NAME = { care: '關心', companionship: '陪伴', hurtful: '傷人', dismissive: '冷淡', apology: '道歉', joking: '玩笑', neutral: '普通' };
 const INTENSITY_NAME = { 1: '輕微', 2: '一般', 3: '強烈' };
 const INTENSITY_MULT = { 1: 0.5, 2: 1, 3: 1.5 };
 const REPEAT_FACTOR = [1, 0.7, 0.5];   // 連續同類互動，效果遞減
