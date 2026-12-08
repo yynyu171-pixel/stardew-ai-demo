@@ -162,3 +162,38 @@ h1 { font-size: 18px; flex: 1; }
   .dialog { height: calc(100% - 16px); }
   #avatar { width: 44px; height: 44px; }
 }
+
+/* ===== 開場卡與引導 ===== */
+#intro { width: min(440px, 92vw); max-height: 90dvh; color: inherit; line-height: 1.6; }
+#intro::backdrop { background: rgba(0,0,0,.5); }
+#intro h2 { margin: 0 0 8px; font-size: 20px; }
+#intro .btns, #guide .btns { flex-wrap: wrap; }
+#guide { position: fixed; top: 10px; left: 10px; z-index: 20; width: min(340px, calc(100vw - 20px)); font-size: 14px; line-height: 1.5; }
+#guide .btns { margin-top: 6px; }
+#guide button { padding: 4px 8px; font-size: 13px; }
+.hl { outline: 4px solid #e0457b; outline-offset: -2px; }
+.mobileonly, .dpad { display: none; }
+.tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.dpad { position: absolute; left: 8px; bottom: 54px; grid-template-columns: repeat(3,46px); gap: 3px; }
+.dpad button { height: 42px; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; opacity: .85; }
+.dpad button:first-child { grid-column: 2; grid-row: 1; }
+.dpad button:nth-child(n+2) { grid-row: 2; }
+@media (pointer: coarse), (max-width: 800px) { .dpad { display: grid; } }
+
+/* ===== 手機：遊戲在上，下方整塊給分頁 ===== */
+@media (max-width: 800px) {
+  .app { grid-template-rows: 44% minmax(0,1fr); }
+  .mobileonly { display: block; }
+  .note, .helpbar > span:first-child, .whybox { display: none; }
+  .helpbar { left: auto; padding: 4px; }
+  .helpbar button { font-size: 12px; padding: 6px; }
+  .tabbody { flex: 1 1 0; }
+  .side[data-view="why"] .tabbody { display: none; }
+  .side[data-view="why"] .whybox { display: block; flex: 1 1 0; }
+  .hud { font-size: 12px; min-width: 0; padding: 3px 6px; }
+  .hud .time { font-size: 15px; }
+  .dialog { position: fixed; inset: 8px; height: auto; z-index: 10; }
+  body.guiding .dialog { top: 150px; }
+  #guide { max-height: 136px; overflow-y: auto; }
+  input[type=text] { font-size: 16px; }
+}

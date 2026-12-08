@@ -39,6 +39,10 @@
           </div>
         </div>
       
+  <div class="dpad">
+    <button data-key="ArrowUp" aria-label="Up">▲</button><button data-key="ArrowLeft" aria-label="Left">◀</button>
+    <button data-key="ArrowDown" aria-label="Down">▼</button><button data-key="ArrowRight" aria-label="Right">▶</button>
+  </div>
   <div class="helpbar">
     <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉</span>
     <span class="btns"><button id="talkBtn" disabled>對話 (E)</button><button id="sleep" data-en="Sleep (next day)">睡覺（跳到隔天）</button></span>
@@ -50,8 +54,9 @@
     <h1 data-en="Chat with Shane">與謝恩對話</h1>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
+    <button id="helpBtn" aria-label="Help">？</button>
   </header>
-  <nav class="tabs" role="tablist"><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
+  <nav class="tabs" role="tablist"><button role="tab" class="mobileonly" data-tab="why" aria-selected="false" data-en="Turn">本輪</button><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
   <div class="panel tabbody">
     <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
     <section data-page="mood" hidden><div class="small" data-en="Calculated by code, not chosen by the AI. The dark line is the baseline.">由程式計算，不是 AI 自己決定。深色細線是平常的基準值。</div><div id="mood" class="mood"></div></section>
@@ -64,11 +69,25 @@
 </div>
 
 <script src="js/i18n.js"></script>
+<dialog id="intro" class="panel">
+  <h2 data-en="Welcome to Chat with Shane">歡迎來和謝恩聊天</h2>
+  <p data-en="Talk with Shane. His mood, your bond and his memories change with what you say.">和謝恩聊天，他的情緒、你們的關係和他的記憶會跟著你說的話改變。</p>
+  <p data-en="The AI speaks and reads your tone; the numbers are calculated by code.">AI 負責說話和判斷語氣，數值由程式計算。</p>
+  <p data-en="Walk up to him, start a chat, and type.">走到他旁邊、開始對話、輸入文字，就可以了。</p>
+  <p class="small" data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</p>
+  <div class="btns"><button id="startGuide" data-en="Start tutorial">開始引導</button><button id="skipIntro" data-en="Just play">直接玩</button><button id="introLang">中文 / English</button></div>
+</dialog>
+<div id="guide" class="panel hidden" aria-live="polite">
+  <div id="guideText"></div>
+  <div class="btns"><button id="guideFill" class="hidden"></button><button id="guideNext"></button><button id="guideEnd"></button></div>
+</div>
+
 <script src="js/mood.js"></script>
 <script src="js/memory.js"></script>
 <script src="js/relationship.js"></script>
 <script src="js/avatar.js"></script>
 <script src="js/world.js"></script>
 <script src="js/main.js"></script>
+<script src="js/guide.js"></script>
 </body>
 </html>
