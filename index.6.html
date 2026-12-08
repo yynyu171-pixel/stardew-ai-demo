@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stardew-style AI Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+  body {
+    margin: 0; min-height: 100vh;
+    background: #7bb661;
+    font-family: 'DotGothic16', monospace;
+    color: #5b3a1a;
+    display: flex; justify-content: center; padding: 16px; box-sizing: border-box;
+  }
+  .game { width: 100%; max-width: 560px; }
+  h1 { text-align: center; font-size: 22px; color: #fff; text-shadow: 2px 2px #3d6b2b; }
+  .box {
+    background: #f7e3b0; border: 4px solid #8b5a2b; border-radius: 6px;
+    box-shadow: 0 0 0 3px #c99a5b inset; padding: 14px; margin-bottom: 12px;
+  }
+  .npc { font-size: 64px; text-align: center; }
+  .name { font-weight: bold; margin-bottom: 6px; }
+  #dialogue { min-height: 64px; font-size: 18px; line-height: 1.5; }
+  .bar { height: 16px; background: #d9b97a; border: 2px solid #8b5a2b; }
+  #affFill { height: 100%; width: 0%; background: #e0457b; transition: width .3s; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 100px; padding: 12px 8px; font-family: inherit; font-size: 16px;
+    background: #e8b45a; border: 3px solid #8b5a2b; border-radius: 4px; color: #5b3a1a; cursor: pointer;
+  }
+  button:active { transform: translateY(2px); }
+  #reason { font-size: 14px; color: #7a5a35; }
+</style>
+</head>
+<body>
+<div class="game">
+  <h1>星谷小鎮 AI 互動 Demo</h1>
+
+  <div class="box">
+    <div class="npc">👩‍🌾</div>
+    <div class="name">小梅（NPC）</div>
+    <div id="dialogue">嗨，今天天氣真好。你想做什麼？</div>
+  </div>
+
+  <div class="box">
+    好感度：<span id="affText">0</span> / 100
+    <div class="bar"><div id="affFill"></div></div>
+  </div>
+
+  <div class="box">
+    <div class="btns">
+      <button onclick="act('talk')">聊天</button>
+      <button onclick="act('gift')">送禮</button>
+      <button onclick="act('ignore')">無視</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="name">AI 決策理由</div>
+    <div id="reason">尚未互動。</div>
+  </div>
+</div>
+
+<script>
+// ===== v1：先用「規則 + 隨機」當備用邏輯，之後再接 AI =====
+let affection = 0;
+
+const lines = {
+  talk:   { low: ['喔……你好。', '嗯，有事嗎？'], mid: ['很高興聊天！', '今天過得如何？'], high: ['跟你聊天最開心了！', '我正想找你呢！'] },
+  gift:   { low: ['謝謝……不用這麼客氣。', '呃，收下了。'], mid: ['哇，我很喜歡！', '你真貼心。'], high: ['太感動了，我會珍惜的！', '你總是知道我要什麼！'] },
+  ignore: { low: ['……（轉身離開）', '哼。'], mid: ['你怎麼不理我？', '有點失落呢。'], high: ['怎麼了嗎？你不開心嗎？', '我有點難過……'] }
+};
+const delta = { talk: 5, gift: 10, ignore: -8 };
+const actionName = { talk: '聊天', gift: '送禮', ignore: '無視' };
+
+function level(a) { return a < 30 ? 'low' : a < 70 ? 'mid' : 'high'; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function decide(action, aff) {
+  // 之後這裡會換成呼叫 AI 的 API
+  const lv = level(aff);
+  const change = delta[action];
+  return {
+    dialogue: pick(lines[action][lv]),
+    affectionChange: change,
+    reason: `玩家選擇「${actionName[action]}」，目前好感度 ${aff}（${lv}），所以好感度 ${change >= 0 ? '+' : ''}${change}。`
+  };
+}
+
+function act(action) {
+  const r = decide(action, affection);
+  affection = Math.max(0, Math.min(100, affection + r.affectionChange));
+  document.getElementById('dialogue').textContent = r.dialogue;
+  document.getElementById('reason').textContent = r.reason;
+  document.getElementById('affText').textContent = affection;
+  document.getElementById('affFill').style.width = affection + '%';
+}
+</script>
+</body>
+</html>
