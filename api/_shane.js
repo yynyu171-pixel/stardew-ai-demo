@@ -124,12 +124,12 @@ function buildRelationshipSection(rel) {
 // memories 由網頁傳來（已由程式檢索出最相關的最多 3 筆，另可能有 1 筆可選的共同回憶），這裡再次檢查與清理
 function buildMemorySection(memories) {
   const all = (Array.isArray(memories) ? memories : [])
-    .filter((m) => m && typeof m.summary === 'string' && oneLine(m.summary, 60));
+    .filter((m) => m && typeof m.summary === 'string' && oneLine(m.summary, 160));
   const fmt = (m) => {
     const days = Math.max(0, Math.min(999, parseInt(m.daysAgo, 10) || 0));
     const when = days === 0 ? '今天' : `${days} 天前`;
     const emo = EMOTION_NAMES[m.emotion] ? `（當時你的感受：${EMOTION_NAMES[m.emotion]}）` : '';
-    return `- ${when}：${oneLine(m.summary, 60)}${emo}`;
+    return `- ${when}：${oneLine(m.summary, 160)}${emo}`;
   };
   const related = all.filter((m) => !m.optional).slice(0, 3).map(fmt);
   const optional = all.filter((m) => m.optional).slice(0, 1).map(fmt);
@@ -157,7 +157,7 @@ function cleanInitiative(init) {
   const out = { topic: init.topic };
   out.daysAgo = Math.max(0, Math.min(999, parseInt(init.daysAgo, 10) || 0));
   out.gap = Math.max(0, Math.min(999, parseInt(init.gap, 10) || 0));
-  out.summary = oneLine(init.summary, 60);
+  out.summary = oneLine(init.summary, 160);
   out.name = FESTIVALS.includes(init.name) ? init.name : '';
   if ((init.topic === 'followup' || init.topic === 'reminisce') && !out.summary) return null;
   if (init.topic === 'festival' && !out.name) return null;

@@ -118,14 +118,6 @@ button:active:not(:disabled) { transform: translateY(2px); }
 
 .note { margin-top: 6px; font-size: 12px; color: #fff; text-shadow: 1px 1px #3d6b2b; line-height: 1.7; }
 
-/* ===== 小螢幕：改為上下排列 ===== */
-@media (max-width: 1000px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
-  h1 { font-size: 20px; }
-  .dialog { height: 72%; }
-  #avatar { width: 56px; height: 56px; }
-}
-
 /* ===== 關係面板、示範面板 ===== */
 .relhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .stagename { font-size: 22px; font-weight: bold; }
@@ -139,3 +131,34 @@ button:active:not(:disabled) { transform: translateY(2px); }
 .demo { background: #e9dcc0; }
 .demobtns { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .demobtns button { font-size: 14px; padding: 6px 10px; text-align: left; }
+
+/* ===== 單頁滿版 ===== */
+html, body { height: 100%; overflow: hidden; }
+body { min-height: 0; }
+.app { max-width: none; margin: 0; padding: 0; height: 100vh; height: 100dvh; display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(300px,28vw,390px); grid-template-rows: minmax(0,1fr); }
+.stagecol, .stage { position: relative; min-width: 0; min-height: 0; height: 100%; }
+.stage { border-width: 0 6px 0 0; border-radius: 0; box-shadow: none; }
+#world { position: absolute; inset: 0; width: 100%; height: 100%; }
+.helpbar { position: absolute; left: 8px; right: 8px; bottom: 8px; margin: 0; padding: 6px 10px; }
+.dialog { height: 66%; bottom: 8px; z-index: 2; }
+.side { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; }
+.topbar { gap: 6px; margin: 0; }
+h1 { font-size: 18px; flex: 1; }
+.topbar select, .topbar button { margin: 0; font-size: 13px; padding: 4px 6px; }
+.tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; }
+.tabs button { padding: 5px 2px; }
+.tabs button[aria-selected="true"] { background: #fff6d8; font-weight: bold; }
+.panel { margin: 0; padding: 10px 12px; overflow-y: auto; }
+.tabbody { flex: 3 1 0; min-height: 0; }
+.whybox { flex: 2 1 0; min-height: 90px; }
+.tabbody .small { margin: 0 0 8px; }
+#memories { max-height: none; overflow: visible; }
+.note { margin: 0; font-size: 11px; line-height: 1.4; }
+@media (max-width: 800px) {
+  .app { grid-template-columns: minmax(0,1fr); grid-template-rows: 55% minmax(0,1fr); }
+  .stage { border-width: 0 0 4px; }
+  .helpbar > span:first-child, .note { font-size: 10px; }
+  .dialog { height: calc(100% - 16px); }
+  #avatar { width: 44px; height: 44px; }
+}

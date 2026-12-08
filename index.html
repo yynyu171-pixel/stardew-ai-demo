@@ -9,21 +9,8 @@
 </head>
 <body>
 <div class="app">
-  <header class="topbar">
-    <h1>星谷小鎮 · 與謝恩對話</h1>
-    <div class="slotbox">
-      存檔
-      <select id="slot">
-        <option value="1">存檔 1</option>
-        <option value="2">存檔 2</option>
-        <option value="3">存檔 3</option>
-      </select>
-    </div>
-  </header>
-
-  <main class="layout">
-    <section class="stagecol">
-      <div class="stage">
+<section class="stagecol">
+<div class="stage">
         <canvas id="world" width="384" height="256"></canvas>
 
         <div class="hud">
@@ -38,74 +25,45 @@
           <div class="dhead">
             <div id="avatar"></div>
             <div class="dname">
-              <div class="npcname">謝恩</div>
+              <div class="npcname" data-en="Shane">謝恩</div>
               <div id="moodLabel"></div>
             </div>
-            <button id="closeDialog">關閉對話</button>
+            <button id="closeDialog" data-en="Close">關閉對話</button>
           </div>
           <div id="log"></div>
           <div id="status"></div>
           <div class="row">
-            <input id="input" type="text" maxlength="200" placeholder="輸入訊息" autocomplete="off">
-            <button id="send">傳送</button>
-            <button id="retry" class="hidden">重新連線</button>
+            <input id="input" type="text" maxlength="200" placeholder="輸入訊息" data-en-ph="Type a message" autocomplete="off">
+            <button id="send" data-en="Send">傳送</button>
+            <button id="retry" class="hidden" data-en="Reconnect">重新連線</button>
           </div>
         </div>
-      </div>
-
-      <div class="helpbar">
-        <span>WASD／方向鍵 移動　·　靠近謝恩按 <b>E</b> 對話　·　Esc 關閉對話</span>
-        <span class="btns">
-          <button id="talkBtn" disabled>對話 (E)</button>
-          <button id="sleep">睡覺（跳到隔天）</button>
-        </span>
-      </div>
-    </section>
-
-    <aside class="side">
-      <div class="panel">
-        <div class="title">與謝恩的關係 <small>由程式計算，獨立於原版好感度</small></div>
-        <div id="rel"></div>
-      </div>
-
-      <div class="panel">
-        <div class="title">謝恩的情緒 <small>由程式計算，不是 AI 自己決定</small></div>
-        <div id="mood" class="mood"></div>
-        <div class="small">黑色細線是這項情緒平常的基準值。</div>
-      </div>
-
-      <div class="panel">
-        <div class="title">這一輪發生了什麼</div>
-        <div id="why">尚未互動。走到謝恩旁邊，按 E 開始對話。</div>
-      </div>
-
-      <div class="panel">
-        <div class="title">謝恩的記憶 <small id="memCount"></small></div>
-        <div id="memories"></div>
-        <div class="small">記憶只存在你的瀏覽器裡，不會上傳。可以隨時刪除。</div>
-        <div class="btns"><button id="resetSlot">重設此存檔</button></div>
-      </div>
-
-      <div class="panel demo">
-        <div class="title">示範用快轉 <small>不呼叫 AI；規則與真實對話完全相同</small></div>
-        <div class="small">真實的關係要花很多天才會改變，這裡讓 Demo 可以快速看到過程。</div>
-        <div class="demobtns">
-          <button id="demoSkip">快轉一天（沒有互動）</button>
-          <button id="demoDay">示範一天（關心＋陪伴）</button>
-          <button id="demoWeek">示範 7 天（每天關心＋陪伴）</button>
-          <button id="demoHurt">示範：說了傷人的話</button>
-          <button id="demoApology">示範：道歉</button>
-        </div>
-      </div>
-    </aside>
-  </main>
-
-  <footer class="note">
-    非官方同人作品，風格參考《星露谷物語》，角色與遊戲屬原作者所有。場景與頭像皆為自製原創像素圖。<br>
-    此為 AI 生成的對話，內容可能不準確。請勿輸入個人資料；對話內容會傳送給 Google Gemini 處理。
-  </footer>
+      
+  <div class="helpbar">
+    <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉</span>
+    <span class="btns"><button id="talkBtn" disabled>對話 (E)</button><button id="sleep" data-en="Sleep (next day)">睡覺（跳到隔天）</button></span>
+  </div>
+</div>
+</section>
+<aside class="side">
+  <header class="topbar">
+    <h1 data-en="Chat with Shane">與謝恩對話</h1>
+    <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
+    <button id="langBtn">English</button>
+  </header>
+  <nav class="tabs" role="tablist"><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
+  <div class="panel tabbody">
+    <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
+    <section data-page="mood" hidden><div class="small" data-en="Calculated by code, not chosen by the AI. The dark line is the baseline.">由程式計算，不是 AI 自己決定。深色細線是平常的基準值。</div><div id="mood" class="mood"></div></section>
+    <section data-page="mem" hidden><div class="title"><span data-en="Shane’s memories">謝恩的記憶</span> <small id="memCount"></small></div><div id="memories"></div><div class="small" data-en="Saves stay in your browser; related memories are sent with chats. Delete any time.">存檔只在你的瀏覽器裡；相關記憶會隨對話送出。可以隨時刪除。</div><button id="resetSlot" data-en="Reset this save">重設此存檔</button></section>
+    <section data-page="demo" hidden><div class="small" data-en="No AI calls; same rules as real chats.">不呼叫 AI；規則與真實對話完全相同。</div><div class="demobtns"><button id="demoSkip" data-en="Skip a day (no interaction)">快轉一天（沒有互動）</button><button id="demoDay" data-en="Demo day (care + company)">示範一天（關心＋陪伴）</button><button id="demoWeek" data-en="Demo 7 days (care + company daily)">示範 7 天（每天關心＋陪伴）</button><button id="demoHurt" data-en="Demo: say something hurtful">示範：說了傷人的話</button><button id="demoApology" data-en="Demo: apologize">示範：道歉</button></div></section>
+  </div>
+  <div class="panel whybox"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="why"></div></div>
+  <footer class="note"><span data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</span></footer>
+</aside>
 </div>
 
+<script src="js/i18n.js"></script>
 <script src="js/mood.js"></script>
 <script src="js/memory.js"></script>
 <script src="js/relationship.js"></script>

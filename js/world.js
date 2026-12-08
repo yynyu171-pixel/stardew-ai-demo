@@ -178,6 +178,34 @@ const World = (function () {
 
   let clock = 0;
 
+  // ----- 滿版：地圖維持比例置中，四周延伸草地、小路與柵欄 -----
+  const outer = document.createElement('canvas');
+  let ox = 0, oy = 0;
+  function resize() {
+    const cw = canvas.clientWidth, ch = canvas.clientHeight;
+    if (!cw || !ch) return;
+    const k = Math.min(cw / W, ch / H);
+    canvas.width = outer.width = Math.round(cw / k);
+    canvas.height = outer.height = Math.round(ch / k);
+    ctx.imageSmoothingEnabled = false;
+    ox = Math.floor((canvas.width - W) / 2);
+    oy = Math.floor((canvas.height - H) / 2);
+    const g = outer.getContext('2d');
+    const rnd = mulberry32(11);
+    for (let y = oy % 16 - 16; y < outer.height; y += 16) {
+      for (let x = ox % 16 - 16; x < outer.width; x += 16) {
+        const r = rnd();
+        g.fillStyle = r < 0.3 ? '#70ad52' : r < 0.4 ? '#82bd63' : '#79b55a';
+        g.fillRect(x, y, 16, 16);
+      }
+    }
+    g.fillStyle = '#c9a56a'; g.fillRect(0, oy + 144, outer.width, 32);
+    g.fillStyle = '#9a6a38';
+    g.fillRect(0, oy + 240, outer.width, 3); g.fillRect(0, oy + 246, outer.width, 3);
+    for (let x = (ox + 4) % 16; x < outer.width; x += 16) g.fillRect(x, oy + 236, 4, 16);
+  }
+  new ResizeObserver(resize).observe(canvas);
+
   function update(dt, keys) {
     clock += dt;
     let vx = 0, vy = 0;
@@ -211,6 +239,9 @@ const World = (function () {
   }
 
   function draw(dialogOpen) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (outer.width) ctx.drawImage(outer, 0, 0);
+    ctx.translate(ox, oy);
     ctx.drawImage(bg, 0, 0);
 
     // 依腳底 y 排序，讓前後遮擋正確

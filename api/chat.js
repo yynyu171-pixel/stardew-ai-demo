@@ -9,7 +9,7 @@ const { buildSystemPrompt, cleanInitiative, INTENTS, MEMORY_TYPES, EMOTION_NAMES
 // ===== 設定值（模型名稱放在環境變數，不寫死）=====
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const MAX_MESSAGES = 10;      // 最多帶入最近 10 則訊息當前文
-const MAX_CHARS = 200;        // 每則訊息最多 200 字
+const MAX_CHARS = 400;        // 每則訊息最多 200 字
 const TIMEOUT_MS = 20000;     // 20 秒逾時
 const MAX_PER_MINUTE = 8;     // 同一個來源每分鐘最多 8 次（簡易保護）
 
@@ -26,11 +26,11 @@ function tooMany(ip) {
 function cleanMemory(m) {
   if (!m || typeof m !== 'object') return null;
   if (!MEMORY_TYPES.includes(m.type)) return null;
-  const summary = typeof m.summary === 'string' ? m.summary.replace(/[\r\n]+/g, ' ').trim().slice(0, 60) : '';
+  const summary = typeof m.summary === 'string' ? m.summary.replace(/[\r\n]+/g, ' ').trim().slice(0, 160) : '';
   if (summary.length < 2) return null;
   const keywords = (Array.isArray(m.keywords) ? m.keywords : [])
     .filter((k) => typeof k === 'string')
-    .map((k) => k.trim().slice(0, 12))
+    .map((k) => k.trim().slice(0, 24))
     .filter((k) => k.length > 0)
     .slice(0, 4);
   if (!keywords.length) return null;
@@ -105,7 +105,8 @@ module.exports = async (req, res) => {
   }));
 
   const payload = {
-    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories, body.relationship, initiative) }] },
+    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories, body.relationship, initiative) +
+      (body.lang === 'en' ? '\n\n[LANGUAGE OVERRIDE] This replaces the Chinese language rules above: write reply, memory.summary (under 20 words) and memory.keywords in natural English. Stay in character as Shane.' : '') }] },
     contents,
     generationConfig: {
       temperature: 0.9,

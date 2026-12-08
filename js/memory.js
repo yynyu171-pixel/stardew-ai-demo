@@ -9,7 +9,7 @@ const TYPE_BASE = { conversation: 2, behavior: 3, shared: 3 };   // 類型的基
 const MIN_IMPORTANCE = 3;        // 重要程度低於 3 不保存
 const MAX_MEMORIES = 30;         // 最多保存 30 筆
 const MAX_PROMPT_MEMORIES = 3;   // 每次最多只給 Gemini 3 筆
-const RECALL_WORDS = ['記得', '之前', '上次', '以前', '還記', '聊過', '說過', '告訴過', '那時'];
+const RECALL_WORDS = ['記得', '之前', '上次', '以前', '還記', '聊過', '說過', '告訴過', '那時', 'remember', 'last time', 'before', 'told you'];
 
 let memories = [];
 let nextMemoryId = 1;
@@ -32,7 +32,7 @@ function loadMemories(arr, savedNextId) {
     memories.push({
       id: Number.isFinite(m.id) ? m.id : nextMemoryId,
       type: m.type,
-      summary: m.summary.slice(0, 60),
+      summary: m.summary.slice(0, 160),
       keywords,
       emotion: NAME[m.emotion] ? m.emotion : 'none',
       importance: clamp(Math.round(Number(m.importance) || 3), 1, 5),
@@ -52,7 +52,7 @@ function loadMemories(arr, savedNextId) {
 function cleanCandidate(c) {
   if (!c || typeof c !== 'object') return null;
   if (!MEMORY_TYPES[c.type]) return null;
-  const summary = typeof c.summary === 'string' ? c.summary.trim().slice(0, 60) : '';
+  const summary = typeof c.summary === 'string' ? c.summary.trim().slice(0, 160) : '';
   if (summary.length < 2) return null;
   const keywords = (Array.isArray(c.keywords) ? c.keywords : [])
     .filter((k) => typeof k === 'string').map((k) => k.trim()).filter((k) => k.length > 0).slice(0, 4);
