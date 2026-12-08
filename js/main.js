@@ -2,7 +2,7 @@
 // 主程式：存檔、時鐘、對話、主動互動、畫面更新
 // =====================================================
 
-const MAX_USER_TURNS = 12;
+const MAX_USER_TURNS = 50;
 const REQUEST_TIMEOUT = 25000;
 const SAVE_KEY = 'shane_save_v2_slot';
 const SLOT_KEY = 'shane_current_slot';
@@ -441,7 +441,6 @@ function setStatus(text, isErr) {
 function setBusy(v) {
   busy = v;
   $send.disabled = v;
-  $input.disabled = v;
   drawAvatar(v ? 'thinking' : currentExpression());
   $('avatar').classList.toggle('thinking', v);
   World.setThinking(v);

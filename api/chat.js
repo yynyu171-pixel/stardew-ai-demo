@@ -8,7 +8,7 @@ const { buildSystemPrompt, cleanInitiative, INTENTS, MEMORY_TYPES, EMOTION_NAMES
 
 // ===== 設定值（模型名稱放在環境變數，不寫死）=====
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
-const MAX_MESSAGES = 10;      // 最多帶入最近 10 則訊息當前文
+const MAX_MESSAGES = 24;      // 最多帶入最近 24 則訊息當前文
 const MAX_CHARS = 400;        // 每則訊息最多 200 字
 const TIMEOUT_MS = 20000;     // 20 秒逾時
 const MAX_PER_MINUTE = 8;     // 同一個來源每分鐘最多 8 次（簡易保護）

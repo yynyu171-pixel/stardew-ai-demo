@@ -373,3 +373,18 @@ button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out 
   .tabs button.ping::after, .dialog, .msg, .dots i, #avatar.thinking svg, #avatar.thinking::after,
   #avatar.bump svg, #status.thinking::before, .val.bump, .soundpanel { animation: none !important; }
 }
+
+/* ----- 手機：對話框配合鍵盤 ----- */
+@media (max-width: 800px) {
+  .dialog { top: calc(var(--vvt, 0px) + 8px); bottom: auto; height: calc(var(--vvh, 100dvh) - 16px); }
+  body.guiding .dialog { top: calc(var(--vvt, 0px) + 150px); height: calc(var(--vvh, 100dvh) - 158px); }
+  body.kb .dialog { top: calc(var(--vvt, 0px) + 4px); height: calc(var(--vvh, 100dvh) - 8px); padding: 6px 8px; }
+  body.kb #guide { display: none; }
+  body.kb .dhead { gap: 8px; margin-bottom: 2px; }
+  body.kb #avatar { width: 32px; height: 32px; border-width: 2px; }
+  body.kb #moodLabel { display: none; }
+  body.kb .dhead button { padding: 3px 8px; font-size: 13px; }
+  body.kb #status:empty { display: none; }
+  body.kb .msg { margin: 4px 0; }
+}
+.ver { font-size: 11px; color: #fff; text-shadow: 1px 1px #3d6b2b; flex: none; }
