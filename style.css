@@ -171,7 +171,18 @@ h1 { font-size: 18px; flex: 1; }
 #guide { position: fixed; top: 10px; left: 10px; z-index: 20; width: min(340px, calc(100vw - 20px)); font-size: 14px; line-height: 1.5; }
 #guide .btns { margin-top: 6px; }
 #guide button { padding: 4px 8px; font-size: 13px; }
-.hl { outline: 4px solid #e0457b; outline-offset: -2px; }
+/* 引導高亮：粉框 + 向外擴散光暈；按鈕／分頁再加輕微彈跳與粉色閃爍 */
+.hl { outline: 4px solid #e0457b; outline-offset: -2px; position: relative; z-index: 5; animation: hlPulse 1.2s ease-out infinite; }
+button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out infinite; }
+@keyframes hlPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(224,69,123,.9), 0 0 8px 2px rgba(255,255,255,.6); }
+  70%  { box-shadow: 0 0 0 16px rgba(224,69,123,0), 0 0 16px 5px rgba(255,255,255,.9); }
+  100% { box-shadow: 0 0 0 0 rgba(224,69,123,0), 0 0 8px 2px rgba(255,255,255,.6); }
+}
+@keyframes hlNudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+#guide { animation: guideIn .35s ease-out; }
+@keyframes guideIn { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hl, button.hl, #guide { animation: none; } }
 .mobileonly, .dpad { display: none; }
 .tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .dpad { position: absolute; left: 8px; bottom: 54px; grid-template-columns: repeat(3,46px); gap: 3px; }
