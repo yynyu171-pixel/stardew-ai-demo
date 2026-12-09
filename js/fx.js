@@ -161,6 +161,11 @@ function renderWhyBox(el, text, animate) {
       el.appendChild(d);
     });
   }
+  const fbText = document.getElementById('fbText');
+  if (fbText && el.id === 'why') {
+    fbText.textContent = text; fbText.scrollTop = 0;
+    if (animate && !REDUCED) { const fb = document.getElementById('fb'); fb.classList.remove('fresh'); void fb.offsetWidth; fb.classList.add('fresh'); }
+  }
   if (animate) {
     const box = el.closest('.whybox');
     box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh');

@@ -41,8 +41,10 @@
         </div>
       
   <div class="dpad">
-    <button data-key="ArrowUp" aria-label="Up">▲</button><button data-key="ArrowLeft" aria-label="Left">◀</button>
-    <button data-key="ArrowDown" aria-label="Down">▼</button><button data-key="ArrowRight" aria-label="Right">▶</button>
+    <button type="button" data-key="ArrowUp" aria-label="Up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(0 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowLeft" aria-label="Left"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(-90 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowDown" aria-label="Down"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(180 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowRight" aria-label="Right"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(90 12 12)"/></svg></button>
   </div>
   <div class="helpbar">
     <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close · M to mute">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉 · M 靜音</span>
@@ -53,7 +55,7 @@
 <aside class="side">
   <header class="topbar">
     <h1 data-en="Chat with Shane">與謝恩對話</h1>
-    <span class="ver">v13</span>
+    <span class="ver">v15</span>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
     <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="聲音設定"></button>
@@ -77,6 +79,7 @@
 </aside>
 </div>
 
+<div id="fb" class="panel" aria-live="polite"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="fbText"></div></div>
 <script src="js/i18n.js"></script>
 <dialog id="intro" class="panel">
   <h2 data-en="Welcome to Chat with Shane">歡迎來和謝恩聊天</h2>

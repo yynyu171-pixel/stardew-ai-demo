@@ -33,6 +33,24 @@ const TEXT = new Proxy({}, { get: (_, k) => (LANG === 'en' ? TEXT_EN : TEXT_ZH)[
 let whyFn = () => L('尚未互動。走到謝恩旁邊，按 E 開始對話。', 'Nothing yet. Walk up to Shane and press E.');
 // 換成新的內容時播放入場動畫；切換語言等重新整理則不動
 function setWhy(fn) { const fresh = fn !== whyFn; whyFn = fn; renderWhyBox($why, fn(), fresh); }
+// 節日（季節索引-日期）。今天是節日、或明天是節日時，每日提示框會多一則提醒
+const SPECIAL_DAYS = {
+  '0-13': ['蛋節', 'Egg Festival'],
+  '0-20': ['謝恩的生日', 'Shane’s birthday'],
+  '0-24': ['花舞節', 'Flower Dance'],
+  '1-11': ['夏威夷宴會', 'Luau'],
+  '1-28': ['月光水母之舞', 'Dance of the Moonlight Jellies'],
+  '2-16': ['星露谷展覽會', 'Stardew Valley Fair'],
+  '2-27': ['精靈的夜晚', 'Spirit’s Eve'],
+  '3-8': ['冰雪節', 'Festival of Ice'],
+  '3-25': ['冬日星盛宴', 'Feast of the Winter Star']
+};
+function specialOf(seasonIdx, dom) { return SPECIAL_DAYS[`${seasonIdx}-${dom}`] || null; }
+// 回傳 { today, tomorrow }（沒有就是 null）
+function specialNotes(dp) {
+  const nextDay = dp.dom === 28 ? { s: (dp.seasonIdx + 1) % 4, d: 1 } : { s: dp.seasonIdx, d: dp.dom + 1 };
+  return { today: specialOf(dp.seasonIdx, dp.dom), tomorrow: specialOf(nextDay.s, nextDay.d) };
+}
 const dateText = (dp) => L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`);
 
 // ----- 存檔狀態 -----
@@ -99,9 +117,12 @@ function newDay(reasonText, quiet) {
   if (quiet) return { relLines, st, init };
 
   // 換日轉場：畫面暗下來、顯示日期，再一則一則跳出通知
-  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L(`${dp.weekday} · 第 ${S.day} 天`, `${T(dp.weekday)} · Day ${S.day}`));
+  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L(`${dp.weekday} · 第 ${S.day} 天`, `${T(dp.weekday)} · Day ${S.day}`) + (specialNotes(dp).today ? ' · ' + L(specialNotes(dp).today[0], specialNotes(dp).today[1]) : ''));
   Sound.play('newDay');
   const notes = [[reasonText() + L(`現在是${dateText(dp)}。`, ` It’s ${dateText(dp)}.`), 'sun', { sound: false }]];
+  const sp = specialNotes(dp);
+  if (sp.today) notes.push([L(`今天是${sp.today[0]}！`, `Today is ${sp.today[1]}!`), 'star', { sound: 'stageUp' }]);
+  else if (sp.tomorrow) notes.push([L(`明天是${sp.tomorrow[0]}。`, `Tomorrow is ${sp.tomorrow[1]}.`), 'star']);
   if (lost.length) notes.push([L(`謝恩淡忘了 ${lost.length} 件小事。`, `Shane forgot ${lost.length} small thing(s).`), 'memory']);
   if (st.to > st.from) notes.push([L(`關係變成「${REL_STAGES[st.to].name}」！`, `Bond is now “${T(REL_STAGES[st.to].name)}”!`), 'heart', { sound: 'stageUp' }]);
   if (st.to < st.from) notes.push([L(`關係退回「${REL_STAGES[st.to].name}」……`, `Bond fell to “${T(REL_STAGES[st.to].name)}”…`), 'broken', { sound: 'heartDown' }]);
@@ -578,9 +599,19 @@ function send() {
   requestReply();
 }
 
+const LAND_MQ = window.matchMedia('(max-height: 500px) and (orientation: landscape)');
+const COARSE_MQ = window.matchMedia('(pointer: coarse)');
+let tabBeforeChat = null;
 function openDialog() {
   if (dialogOpen) return;
   dialogOpen = true;
+  document.body.classList.add('chatting');
+  // 橫式：右邊分頁欄一直看得到，聊天時自動切到「本輪」，讓回饋即時顯示；關閉後切回原本的分頁
+  if (LAND_MQ.matches) {
+    const cur = document.querySelector('[data-tab][aria-selected="true"]');
+    tabBeforeChat = cur && cur.dataset.tab !== 'why' ? cur.dataset.tab : null;
+    const w = document.querySelector('[data-tab="why"]'); if (w) w.click();
+  }
   dialogSession += 1;
   keys.clear();
   history = [];
@@ -592,13 +623,15 @@ function openDialog() {
   $dialog.classList.remove('hidden', 'closing');
   Sound.play('open');
   setBusy(false);
-  $input.focus();
+  if (!(LAND_MQ.matches && COARSE_MQ.matches)) $input.focus();   // 橫式手機不自動跳出鍵盤，免得一開就蓋掉半個畫面
   if (R.pending) requestInitiative();
 }
 
 function closeDialog() {
   if (!dialogOpen) return;
   dialogOpen = false;
+  document.body.classList.remove('chatting');
+  if (tabBeforeChat) { const t = document.querySelector(`[data-tab="${tabBeforeChat}"]`); tabBeforeChat = null; if (t) t.click(); }
   dialogSession += 1;
   history = [];                       // 關閉就清除短期對話紀錄（長期記憶、情緒、關係會保留）
   finishTyping();
@@ -659,7 +692,14 @@ $retry.addEventListener('click', () => {
   if (!history.length && R.pending) requestInitiative();
   else if (history.length && history[history.length - 1].role === 'user') requestReply();
 });
-$('closeDialog').addEventListener('click', closeDialog);
+// 鍵盤開著時，第一下按下去會先讓輸入框失焦、鍵盤收起、版面位移，click 就丟了。
+// 所以在 pointerdown 就直接關掉視窗（同時不讓輸入框先失焦），再把鍵盤收起。
+(function () {
+  const btn = $('closeDialog');
+  let byPointer = false;
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); byPointer = true; closeDialog(); $input.blur(); });
+  btn.addEventListener('click', () => { if (byPointer) { byPointer = false; return; } closeDialog(); });   // 鍵盤（Enter／空白鍵）操作
+})();
 $dialog.addEventListener('animationend', (e) => {
   if (e.target === $dialog && $dialog.classList.contains('closing') && !dialogOpen) $dialog.classList.add('hidden');
 });

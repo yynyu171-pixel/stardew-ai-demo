@@ -1,7 +1,7 @@
 // 開場卡、新手引導、觸控方向鍵
 (function () {
   const intro = $('intro'), card = $('guide'), side = document.querySelector('.side');
-  const mobile = window.matchMedia('(max-width: 800px)');
+  const mobile = window.matchMedia('(max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape)');
   const tab = (k) => document.querySelector(`[data-tab="${k}"]`);
   let step = -1, seen = new Set(), weekDone = false, marked = [];
 
@@ -66,10 +66,15 @@
   $('introLang').addEventListener('click', () => $('langBtn').click());
   window.addEventListener('keydown', (e) => { if (intro.open) e.stopPropagation(); }, true);
 
+  const dpad = document.querySelector('.dpad');
+  if (dpad) {
+    // 長按不要選取文字、不要跳出系統選單
+    ['contextmenu', 'selectstart', 'dragstart'].forEach((t) => dpad.addEventListener(t, (e) => e.preventDefault()));
+    dpad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
   document.querySelectorAll('.dpad button').forEach((b) => {
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); if (!dialogOpen) keys.add(b.dataset.key); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) {} if (!dialogOpen) keys.add(b.dataset.key); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => b.addEventListener(t, () => keys.delete(b.dataset.key)));
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 
   let firstVisit = true;
