@@ -140,7 +140,7 @@
     const bar = document.createElement('div'); bar.className = 'q-bar';
     const rf = document.createElement('button');
     rf.type = 'button'; rf.className = 'q-refresh'; rf.textContent = '↻';
-    rf.title = L('重新整理任務，回到新手引導選擇', 'Reset quests and go back to the tutorial choice');
+    rf.title = L('全部刷新（存檔、記憶、任務、引導），回到新手引導選擇', 'Reset everything (saves, memories, quests, tutorial) and go back to the tutorial choice');
     rf.setAttribute('aria-label', rf.title);
     rf.addEventListener('click', (e) => { e.stopPropagation(); restart(); });
     bar.appendChild(head); bar.appendChild(rf); box.appendChild(bar);
@@ -183,9 +183,13 @@
     updateHeight();
   }
 
-  // 刷新：清掉所有任務進度與「看過引導」記錄，回到一開始的引導選擇（不動角色存檔）
+  // 刷新：全部重來——清掉所有存檔（3 個欄位的好感度、情緒、記憶）、任務進度與「看過引導」記錄，回到一開始的引導選擇
   function restart() {
-    if (!confirm(L('要重新整理任務並回到新手引導選擇嗎？\n（只重設任務與引導，不影響謝恩的好感度與記憶）', 'Reset the quests and return to the tutorial choice?\n(Only quests and the tutorial reset; Shane’s affection and memories stay.)'))) return;
+    if (!confirm(L('要全部刷新嗎？\n所有存檔（存檔 1～3）的好感度、情緒、記憶，以及任務與新手引導進度都會清除，無法復原。', 'Reset everything?\nAll saves (1–3) — affection, mood and memories — plus quest and tutorial progress will be erased. This cannot be undone.'))) return;
+    try {
+      Object.keys(localStorage).filter((k) => k.indexOf('shane_save_v2_slot') === 0).forEach((k) => localStorage.removeItem(k));
+    } catch (e) {}
+    if (typeof resetCurrentSlot === 'function') resetCurrentSlot();   // 目前存檔的記憶體資料也一併清空並重寫
     try {
       Object.keys(localStorage).filter((k) => k.indexOf(KEY) === 0 || k === GKEY).forEach((k) => localStorage.removeItem(k));
       localStorage.removeItem('shane_guide_done');

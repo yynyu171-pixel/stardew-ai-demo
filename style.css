@@ -162,9 +162,9 @@ h1 { font-size: 18px; flex: 1; }
 .hl { outline: 4px solid #e0457b; outline-offset: -2px; position: relative; z-index: 5; animation: hlPulse 1.2s ease-out infinite; }
 button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out infinite; }
 @keyframes hlPulse {
-  0%   { box-shadow: 0 0 0 0 rgba(224,69,123,.9), 0 0 8px 2px rgba(255,255,255,.6); }
-  70%  { box-shadow: 0 0 0 16px rgba(224,69,123,0), 0 0 16px 5px rgba(255,255,255,.9); }
-  100% { box-shadow: 0 0 0 0 rgba(224,69,123,0), 0 0 8px 2px rgba(255,255,255,.6); }
+  0%   { box-shadow: 0 0 0 0 rgba(224,69,123,.9), 0 0 8px 2px rgba(255,255,255,.6), inset 0 0 0 0 rgba(224,69,123,0); }
+  70%  { box-shadow: 0 0 0 16px rgba(224,69,123,0), 0 0 16px 5px rgba(255,255,255,.9), inset 0 0 18px 6px rgba(224,69,123,.55); }
+  100% { box-shadow: 0 0 0 0 rgba(224,69,123,0), 0 0 8px 2px rgba(255,255,255,.6), inset 0 0 0 0 rgba(224,69,123,0); }
 }
 @keyframes hlNudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
 #guide { animation: guideIn .35s ease-out; }
@@ -675,3 +675,7 @@ body.chatting .quests { z-index: 1; }
   .q-ex { font-size: calc(11px * var(--ts)); }
   .q-cat { font-size: calc(10px * var(--ts)); }
 }
+#helpBtn.hl:disabled { opacity: 1; cursor: default; }
+
+/* 引導高亮統一：面板（overflow 會裁掉外圈光暈）改用內側光暈補強，且不被「這一輪」的入場動畫蓋掉 */
+.whybox.hl, .panel.hl { animation: hlPulse 1.2s ease-out infinite; }

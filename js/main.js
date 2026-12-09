@@ -736,13 +736,28 @@ $('demoApology').addEventListener('click', () => demoIntent('apology', 2));
 // 七、事件與主迴圈
 // =====================================================
 $send.addEventListener('click', send);
-$input.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); }
-});
-$retry.addEventListener('click', () => {
+function doRetry() {
   if (busy || !lastFailed) return;
   if (!history.length && R.pending) requestInitiative();
   else if (history.length && history[history.length - 1].role === 'user') requestReply();
+}
+$input.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault();
+  // 連線失敗、輸入框是空的時，Enter = 重新連線；否則 Enter = 傳送
+  if (!$input.value.trim() && !$retry.classList.contains('hidden')) doRetry();
+  else send();
+});
+$retry.addEventListener('click', doRetry);
+// 焦點不在輸入框／按鈕上時（例如點了對話紀錄），Enter 一樣可以重新連線或傳送
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || !dialogOpen) return;
+  const t = e.target && e.target.tagName;
+  if (t === 'INPUT' || t === 'BUTTON' || t === 'TEXTAREA' || t === 'SELECT') return;
+  e.preventDefault();
+  if (!$input.value.trim() && !$retry.classList.contains('hidden')) doRetry();
+  else send();
+  $input.focus();
 });
 // 鍵盤開著時，第一下按下去會先讓輸入框失焦、鍵盤收起、版面位移，click 就丟了。
 // 所以在 pointerdown 就直接關掉視窗（同時不讓輸入框先失焦），再把鍵盤收起。

@@ -3,7 +3,7 @@
   const intro = $('intro'), card = $('guide'), side = document.querySelector('.side');
   const mobile = window.matchMedia('(max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape)');
   const tab = (k) => document.querySelector(`[data-tab="${k}"]`);
-  let step = -1, seen = new Set(), weekDone = false, marked = [];
+  let step = -1, seen = new Set(), weekDone = false, marked = [], dayAtStep = 0;
 
   const STEPS = [
     { text: () => L('歡迎！先走到謝恩旁邊。用鍵盤的 WASD 或方向鍵移動；手機請按畫面上的方向鈕。', 'Welcome! First, walk up to Shane. Use WASD or the arrow keys; on a phone, use the on-screen buttons.'),
@@ -19,17 +19,17 @@
     { text: () => L('點「關係」分頁：這裡的 10 顆心就是好感度，和頭像旁的愛心數量、顏色都一樣。再點一下「情緒」和「記憶」分頁，看看謝恩的心情和他記住了什麼。', 'Open the Bond tab: its 10 hearts are the same Affection as the portrait heart (same count, same color). Then open Mood and Memory to see how Shane feels and what he remembers.'),
       hl: () => ['[data-tab="rel"]', '[data-tab="mood"]', '[data-tab="mem"]'], done: () => seen.has('rel') && seen.has('mood') && seen.has('mem') },
     { text: () => L('好感度要慢慢累積，每天有上限，所以別急。聊完可以按「睡覺」跳到隔天，明天再來找他聊。', 'Affection builds slowly, with a daily limit, so no rush. When you finish, press Sleep to skip to the next day and visit him again.'),
-      hl: () => ['#sleep'] },
+      hl: () => ['#sleep'], done: () => S.day > dayAtStep },
     { text: () => L('（選擇性）想快點看到成長？關閉對話，到「示範」分頁按「示範 7 天」。這會改變目前存檔，之後可在「記憶」分頁重設。不想試就按「下一步」。', '(Optional) Want to see growth faster? Close the chat, open Demo and press “Demo 7 days”. This changes the current save; you can reset it in Memory. Press Next to skip.'),
       hl: () => ['[data-tab="demo"]', '#demoWeek'], done: () => weekDone },
     { text: () => L('完成！按「完成」之後，左上角會出現任務欄，帶你試試剛剛沒提到的功能。想重看說明，隨時按右上角的「？」。', 'Done! After you press Finish, a quest list appears at the top left with things the guide didn’t cover. Press “？” any time to replay this.'), hl: () => ['#helpBtn'] }
   ];
 
   function clearMarks() { marked.forEach((el) => el.classList.remove('hl')); marked = []; }
-  function end(toQuests) { step = -1; clearMarks(); card.classList.add('hidden'); document.body.classList.remove('guiding'); if (toQuests === true && window.Quests) Quests.open(true); }
+  function end(toQuests) { step = -1; $('helpBtn').disabled = false; clearMarks(); card.classList.add('hidden'); document.body.classList.remove('guiding'); if (toQuests === true && window.Quests) Quests.open(true); }
   function go(n) {
     if (n >= STEPS.length) { try { localStorage.setItem('shane_guide_done', '1'); } catch (e) {} return end(true); }
-    step = n; seen = new Set(); weekDone = false;
+    step = n; seen = new Set(); weekDone = false; dayAtStep = S.day;
     card.classList.remove('hidden'); document.body.classList.add('guiding');
     render();
   }
@@ -41,6 +41,7 @@
     Object.keys(labels).forEach((id) => { if ($(id).textContent !== labels[id]) $(id).textContent = labels[id]; });
     $('guideFill').classList.toggle('hidden', step !== 2 || !dialogOpen);
     $('guideEnd').classList.toggle('hidden', last);
+    $('helpBtn').disabled = last;   // 最後一步先按「完成」；「？」只是提示位置，這時不能點，免得跳出新視窗
     clearMarks();
     marked = (s.hl ? s.hl() : []).map((q) => document.querySelector(q)).filter(Boolean);
     marked.forEach((el) => el.classList.add('hl'));
