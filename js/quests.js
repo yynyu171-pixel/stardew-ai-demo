@@ -93,7 +93,7 @@
   function save() {
     try { localStorage.setItem(KEY + slot, JSON.stringify(st)); localStorage.setItem(GKEY, JSON.stringify(G)); } catch (e) {}
   }
-  const isExpanded = () => (expanded === null ? !mobile.matches : expanded);
+  const isExpanded = () => (expanded === null ? false : expanded);
   const current = () => list().find((q) => !isDone(q.id));
 
   function complete(id, silent) {
@@ -131,7 +131,13 @@
     head.children[1].textContent = `${n}／${total}`;
     head.children[2].textContent = open ? '▾' : '▸';
     head.addEventListener('click', () => { expanded = !isExpanded(); render(); });
-    box.appendChild(head);
+    const bar = document.createElement('div'); bar.className = 'q-bar';
+    const rf = document.createElement('button');
+    rf.type = 'button'; rf.className = 'q-refresh'; rf.textContent = '↻';
+    rf.title = L('重新整理任務，回到新手引導選擇', 'Reset quests and go back to the tutorial choice');
+    rf.setAttribute('aria-label', rf.title);
+    rf.addEventListener('click', (e) => { e.stopPropagation(); restart(); });
+    bar.appendChild(head); bar.appendChild(rf); box.appendChild(bar);
 
     const ul = document.createElement('ul'); ul.className = 'q-list';
     vis.forEach((q) => {
@@ -163,6 +169,21 @@
     }
     box.appendChild(ul);
     updateHeight();
+  }
+
+  // 刷新：清掉所有任務進度與「看過引導」記錄，回到一開始的引導選擇（不動角色存檔）
+  function restart() {
+    if (!confirm(L('要重新整理任務並回到新手引導選擇嗎？\n（只重設任務與引導，不影響謝恩的好感度與記憶）', 'Reset the quests and return to the tutorial choice?\n(Only quests and the tutorial reset; Shane’s affection and memories stay.)'))) return;
+    try {
+      Object.keys(localStorage).filter((k) => k.indexOf(KEY) === 0 || k === GKEY).forEach((k) => localStorage.removeItem(k));
+      localStorage.removeItem('shane_guide_done');
+    } catch (e) {}
+    st = { done: [], slept: false }; G = [];
+    active = false; announced = false; expanded = null; quiet = true;
+    document.querySelectorAll('.hl.qhl').forEach((el) => el.classList.remove('hl', 'qhl'));
+    box.classList.add('hidden'); box.innerHTML = '';
+    document.documentElement.style.setProperty('--quest-h', '0px');
+    $('helpBtn').click();   // 跳出「開始新手引導／直接玩」
   }
 
   function updateHeight() {
