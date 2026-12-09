@@ -679,3 +679,11 @@ body.chatting .quests { z-index: 1; }
 
 /* 引導高亮統一：面板（overflow 會裁掉外圈光暈）改用內側光暈補強，且不被「這一輪」的入場動畫蓋掉 */
 .whybox.hl, .panel.hl { animation: hlPulse 1.2s ease-out infinite; }
+
+/* 引導 4/9：名牌上的好感度愛心很小，框要撐大一圈，並和其他高亮一樣有脈動＋彈跳 */
+#mdot.hl {
+  box-sizing: content-box; padding: 8px; margin: -8px; border-radius: 10px;
+  background: rgba(255, 246, 216, .9); outline-offset: 0;
+  animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { #mdot.hl { animation: none; } }
