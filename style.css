@@ -687,3 +687,12 @@ body.chatting .quests { z-index: 1; }
   animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) { #mdot.hl { animation: none; } }
+
+/* 「傳送」「重新連線」旁的小字 Enter 快捷鍵提示（觸控裝置沒有實體 Enter，不顯示） */
+#send::after, #retry::after {
+  content: "Enter"; display: inline-block; margin-left: 6px; padding: 0 4px;
+  font-size: 10px; font-weight: normal; line-height: 1.5; letter-spacing: .02em;
+  color: #7a3208; background: rgba(255,246,216,.7); border: 1px solid #b8520f; border-radius: 3px;
+  vertical-align: 2px; pointer-events: none;
+}
+@media (pointer: coarse) { #send::after, #retry::after { display: none; } }
