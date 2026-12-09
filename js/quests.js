@@ -14,25 +14,30 @@
       hz: () => '用 WASD／方向鍵移動；手機請按畫面上的方向鈕。', he: () => 'Move with WASD or the arrow keys; on a phone, use the on-screen buttons.' },
     { id: 'talk', guide: true, cat: 'chat', hl: ['#talkBtn'],
       zh: '和謝恩說句話', en: 'Say something to Shane',
-      hz: () => '靠近後按 E（或「對話」鈕），輸入文字再傳送。', he: () => 'Press E (or Talk) when close, type, then Send.' },
+      hz: () => '靠近後按 E（或「對話」鈕），輸入文字再傳送。', he: () => 'Press E (or Talk) when close, type, then Send.',
+      xz: '嗨謝恩，今天過得怎麼樣？', xe: 'Hi Shane, how was your day?' },
     { id: 'care', guide: true, cat: 'mood', hl: ['#input'],
       zh: '關心他一下', en: 'Show him you care',
-      hz: () => '試試「你今天看起來很累，還好嗎？」，再看頭像旁的愛心。', he: () => 'Try “You look tired today. Are you okay?” and watch the heart by his portrait.' },
+      hz: () => '說句關心他的話，再看頭像旁的愛心。', he: () => 'Say something caring, then watch the heart by his portrait.',
+      xz: '你今天看起來很累，還好嗎？', xe: 'You look tired today. Are you okay?' },
     { id: 'mood', guide: true, cat: 'mood', tab: 'mood', hl: ['[data-tab="mood"]'],
       zh: '看看他的心情', en: 'Check his mood',
       hz: () => '點「情緒」分頁，看你剛剛的話讓他心情怎麼變。', he: () => 'Open the Mood tab to see how your words changed his mood.' },
     { id: 'mem', cat: 'mem', hl: ['#input'],
       zh: '讓他記住一件事', en: 'Let him remember something',
-      hz: () => '告訴他你的一件事或煩惱，例如「我最近學校專題壓力很大」。閒聊不會被記住。', he: () => 'Tell him something about you or a worry, like “My school project is stressing me out.” Small talk isn’t kept.' },
+      hz: () => '告訴他你的一件事或煩惱。閒聊不會被記住。', he: () => 'Tell him something about you or a worry. Small talk isn’t kept.',
+      xz: '我最近學校專題壓力很大', xe: 'My school project is stressing me out lately.' },
     { id: 'memtab', guide: true, cat: 'mem', tab: 'mem', hl: ['[data-tab="mem"]'],
       zh: '看他記住了什麼', en: 'See what he remembers',
       hz: () => '點「記憶」分頁。不想留的記憶可以刪除。', he: () => 'Open the Memory tab. You can delete any memory you don’t want kept.' },
     { id: 'recall', cat: 'mem', hl: ['#input'],
       zh: '問他還記不記得', en: 'Ask if he remembers',
-      hz: () => '再開啟對話，問「你還記得我之前說的事嗎？」。他只會根據真的存在的記憶回答。', he: () => 'Open the chat again and ask “Do you remember what I told you earlier?” He only answers from memories that really exist.' },
+      hz: () => '再開啟對話，問他還記不記得。他只會根據真的存在的記憶回答。', he: () => 'Open the chat again and ask if he remembers. He only answers from memories that really exist.',
+      xz: '你還記得我之前說的事嗎？', xe: 'Do you remember what I told you earlier?' },
     { id: 'joke', cat: 'mood', hl: ['#input'],
       zh: '開個小玩笑', en: 'Crack a small joke',
-      hz: () => '說句輕鬆的玩笑。玩笑和普通閒聊不會改變情緒數值，可以看「這一輪發生了什麼」。', he: () => 'Say something light. Jokes and small talk don’t change mood values; check “What happened this turn”.' },
+      hz: () => '說句輕鬆的玩笑。玩笑和普通閒聊不會改變情緒數值，可以看「這一輪發生了什麼」。', he: () => 'Say something light. Jokes and small talk don’t change mood values; check “What happened this turn”.',
+      xz: '我剛剛被自己的影子嚇到，結果它比我先到家。', xe: 'I got scared by my own shadow, and it still beat me home.' },
     { id: 'heart', guide: true, cat: 'bond', hl: ['#mdot', '[data-tab="rel"]'], check: () => affectionHearts() >= 2,
       zh: '讓愛心變黃', en: 'Turn the heart yellow',
       hz: () => '多關心、陪伴他，好感度到 2 顆，愛心就從灰色變黃。', he: () => 'Keep caring. At 2 hearts of Affection, the heart turns from gray to yellow.' },
@@ -45,7 +50,8 @@
       hz: () => '不用真的說重話：到「示範」分頁按「說了傷人的話」，看情緒變化與不滿升高。', he: () => 'No need to be mean for real: open the Demo tab and press “say something hurtful” to see mood and resentment change.' },
     { id: 'apology', cat: 'bond', hl: ['[data-tab="demo"]', '#demoApology', '#input'],
       zh: '向他道歉', en: 'Apologize to him',
-      hz: () => '真心道歉（對話或示範分頁都可以）。道歉只會減少不滿，不會立刻被原諒，也不會直接增加信任。', he: () => 'Apologize sincerely (in chat or from the Demo tab). It lowers resentment but isn’t forgiven instantly and doesn’t add trust by itself.' },
+      hz: () => '真心道歉（對話或示範分頁都可以）。道歉只會減少不滿，不會立刻被原諒，也不會直接增加信任。', he: () => 'Apologize sincerely (in chat or from the Demo tab). It lowers resentment but isn’t forgiven instantly and doesn’t add trust by itself.',
+      xz: '對不起，剛剛我不該那樣說你。', xe: 'I’m sorry. I shouldn’t have said that to you.' },
     { id: 'reconcile', cat: 'bond', hl: ['[data-tab="demo"]', '#demoDay'], check: () => R.milestones && R.milestones.reconcile !== undefined,
       zh: '和他和解', en: 'Make up with him',
       hz: () => '吵架後連續幾天關心與陪伴（可用「示範一天」），不滿降到夠低就會出現「和解」共同回憶。', he: () => 'After a fight, keep caring for a few days (try “Demo day”). Once resentment is low enough, a “reconciled” shared moment appears.' },
@@ -155,7 +161,13 @@
         const hint = document.createElement('div'); hint.className = 'q-hint'; hint.textContent = L(q.hz(), q.he());
         const skip = document.createElement('button'); skip.type = 'button'; skip.className = 'q-skip'; skip.textContent = L('略過', 'Skip');
         skip.addEventListener('click', (e) => { e.stopPropagation(); complete(q.id, true); });
-        body.appendChild(hint); body.appendChild(skip);
+        body.appendChild(hint);
+        if (q.xz) {
+          const ex = document.createElement('div'); ex.className = 'q-ex';
+          ex.textContent = L('例：「' + q.xz + '」', 'e.g. “' + q.xe + '”');
+          body.appendChild(ex);
+        }
+        body.appendChild(skip);
         li.title = L('點一下，標出要操作的位置', 'Click to highlight where to act');
         li.addEventListener('click', () => pulse(q));
       }
