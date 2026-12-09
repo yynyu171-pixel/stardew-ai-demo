@@ -50,16 +50,8 @@ select {
 /* ===== 對話視窗（蓋在遊戲畫面下方）===== */
 .dialog {
   position: absolute; left: 2%; right: 2%; bottom: 3%; height: 62%;
-  display: flex; flex-direction: column;
-  background: #f7e3b0; border: 5px solid #8b5a2b; border-radius: 8px;
-  box-shadow: 0 0 0 3px #c99a5b inset, 0 6px 0 rgba(0,0,0,.3); padding: 12px 14px;
+  display: flex; flex-direction: row; gap: 10px; align-items: stretch;
 }
-.dhead { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
-#avatar { width: 72px; height: 72px; border: 4px solid #8b5a2b; background: #a9d4e8; flex: none; image-rendering: pixelated; }
-#avatar svg { width: 100%; height: 100%; display: block; }
-.dname { flex: 1; }
-.npcname { font-size: 20px; font-weight: bold; }
-#moodLabel { font-size: 14px; color: #7a5a35; margin-top: 4px; }
 #log { flex: 1; overflow-y: auto; padding: 4px; min-height: 0; }
 .msg { margin: 8px 0; display: flex; }
 .msg .bubble {
@@ -156,7 +148,6 @@ h1 { font-size: 18px; flex: 1; }
   .stage { border-width: 0 0 4px; }
   .helpbar > span:first-child, .note { font-size: 10px; }
   .dialog { height: calc(100% - 16px); }
-  #avatar { width: 44px; height: 44px; }
 }
 
 /* ===== 開場卡與引導 ===== */
@@ -388,10 +379,6 @@ button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out 
 /* ----- 手機：對話框配合鍵盤（直式＋橫式共用的精簡版面）----- */
 @media (max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape) {
   body.kb #guide { display: none; }
-  body.kb .dhead { gap: 8px; margin-bottom: 2px; }
-  body.kb #avatar { width: 32px; height: 32px; border-width: 2px; }
-  body.kb #moodLabel { display: none; }
-  body.kb .dhead button { padding: 3px 8px; font-size: 13px; }
   body.kb #status:empty { display: none; }
   body.kb .msg { margin: 4px 0; }
   body.kb input[type=text] { padding: 6px 8px; }
@@ -450,9 +437,6 @@ button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out 
     top: calc(var(--vvt, 0px) + 4px); width: calc(100vw - var(--sidew) - 12px); height: calc(var(--vvh, 100dvh) - 8px);
   }
   body.kb .dialog { padding: 6px 8px; }
-  #avatar { width: 40px; height: 40px; border-width: 3px; }
-  .npcname { font-size: 16px; }
-  #moodLabel { margin-top: 0; font-size: 12px; }
   .msg .bubble { font-size: 15px; padding: 5px 10px; }
   .notes { top: 4px; left: 6px; z-index: 12; max-width: min(300px, 50%); }
   /* 聊天中：通知放到右邊分頁欄的底部，不蓋住對話框 */
@@ -465,3 +449,132 @@ button.hl { animation: hlPulse 1.2s ease-out infinite, hlNudge 1.2s ease-in-out 
 
 /* 聊天中的通知只是顯示，不攔截點擊（避免蓋住「關閉對話」按鈕時按不到） */
 body.chatting:not(.guiding) .hn { pointer-events: none; }
+
+
+/* =====================================================
+   聊天介面：仿實際 Stardew Valley mod 的版面
+   左＝聊天框（訊息區＋輸入框＋按鈕），右＝頭像框＋名牌
+   ===================================================== */
+.dialog, body.kb .dialog { padding: 0 !important; }
+.chatbox, .portraitbox {
+  background: #fbb867; border: 4px solid #b8520f; border-radius: 4px;
+  box-shadow: 0 0 0 2px #7a3208, inset 0 0 0 3px #ea8c2c, 0 6px 0 rgba(0,0,0,.3);
+  color: #5b2a0a; min-height: 0;
+}
+.chatbox { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 14px 16px 12px; gap: 8px; }
+#log { flex: 1; overflow-y: auto; min-height: 0; padding: 6px 2px; background: linear-gradient(#f8b062, #fbb867 18%, #fbb867 82%, #f8b062); }
+.chatbox #status { min-height: 18px; margin: 0; color: #7a3208; }
+.chatbox #status.err { color: #a02020; }
+.chatbox input[type=text] {
+  flex: none; width: 100%; padding: 8px 10px; border: 3px solid #8a3d0c; border-radius: 2px;
+  background: #ffc67f; color: #4a2008; box-shadow: inset 0 3px 0 rgba(122,50,8,.25); caret-color: #4a2008;
+}
+.chatbox input[type=text]::placeholder { color: #a9733b; }
+.chatbox input[type=text]:focus { outline: none; background: #ffcf8f; }
+.btnrow { display: flex; justify-content: flex-end; gap: 14px; flex: none; }
+.btnrow button {
+  padding: 5px 20px; font-size: 18px; color: #4a2008; background: #fbb867;
+  border: 3px solid #b8520f; border-radius: 3px; box-shadow: 0 0 0 2px #7a3208, inset 0 0 0 2px #ea8c2c;
+}
+.btnrow button:hover:not(:disabled) { background: #ffc986; }
+.btnrow button:active:not(:disabled) { transform: translateY(2px); }
+.msg .bubble { border-color: #b8520f; border-width: 3px; color: #4a2008; }
+.msg.npc .bubble { background: #ffe6bf; }
+.msg.user .bubble { background: #ffd08a; }
+.msg.sys .bubble { color: #9b6a3a; }
+
+.portraitbox { flex: none; width: clamp(130px, 24%, 220px); display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+.frame { border: 4px solid #b8520f; border-radius: 3px; background: #fbb867; box-shadow: 0 0 0 2px #7a3208, inset 0 0 0 3px #ea8c2c; padding: 8px; }
+.frame #avatar { width: 100%; height: auto; aspect-ratio: 1; border: 0; background: #ffd9a0; image-rendering: pixelated; }
+.frame #avatar svg { width: 100%; height: 100%; display: block; }
+.nameplate {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; min-width: 0;
+  border: 4px solid #b8520f; border-radius: 3px; background: #fbb867; box-shadow: 0 0 0 2px #7a3208, inset 0 0 0 3px #ea8c2c;
+}
+.npcname { flex: 1; min-width: 0; text-align: center; font-size: 22px; font-weight: bold; color: #4a2008; text-shadow: 1px 1px 0 rgba(255,214,150,.8); }
+#moodLabel { font-size: 13px; text-align: center; color: #7a3208; margin-top: auto; }
+.frame #avatar.thinking::after { top: -14px; right: -14px; background: #ffe6bf; border-color: #b8520f; }
+
+/* 窄螢幕（直式手機）：頭像欄縮小 */
+@media (max-width: 800px) and (min-height: 501px) {
+  .portraitbox { width: 92px; padding: 6px; gap: 6px; }
+  .frame { padding: 4px; border-width: 3px; }
+  .nameplate { padding: 4px 5px; gap: 4px; border-width: 3px; }
+  .aff { --k: .62; }
+  .npcname { font-size: 15px; }
+  #moodLabel { font-size: 10px; line-height: 1.3; }
+  .chatbox { padding: 10px; }
+  .btnrow { gap: 10px; }
+  .btnrow button { font-size: 16px; padding: 5px 14px; }
+}
+/* 橫式手機：頭像欄也縮小 */
+@media (max-height: 500px) and (orientation: landscape) {
+  .portraitbox { width: 112px; padding: 6px; gap: 6px; }
+  .frame { padding: 4px; border-width: 3px; }
+  .nameplate { padding: 3px 5px; gap: 4px; border-width: 3px; }
+  .aff { --k: .7; }
+  .npcname { font-size: 16px; }
+  #moodLabel { font-size: 11px; }
+  .chatbox { padding: 8px 10px; gap: 6px; }
+  .btnrow button { font-size: 15px; padding: 4px 14px; }
+}
+/* 鍵盤開著：頭像欄再縮、輸入框和按鈕併成一列 */
+@media (max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape) {
+  body.kb .portraitbox { width: 66px; padding: 4px; gap: 4px; }
+  body.kb .frame { padding: 2px; border-width: 2px; }
+  body.kb .nameplate { padding: 2px 3px; border-width: 2px; }
+  body.kb #moodLabel { display: none; }
+  body.kb .aff { --k: .5; }
+  body.kb .npcname { font-size: 13px; }
+  body.kb .chatbox { display: grid; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: minmax(0,1fr) auto auto; gap: 6px; padding: 6px 8px; }
+  body.kb #log { grid-column: 1 / -1; }
+  body.kb .chatbox #status { grid-column: 1 / -1; }
+  body.kb #status:empty { display: none; }
+  body.kb .btnrow { gap: 6px; }
+  body.kb .btnrow button { font-size: 13px; padding: 3px 8px; }
+}
+
+
+/* ----- 情緒表演：頭像小動畫＋冒出的圖示與文字 ----- */
+.frame { position: relative; }
+.emote { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.emote .etx {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); white-space: nowrap;
+  padding: 1px 9px; font-size: 15px; font-weight: bold; color: #4a2008; background: #ffe6bf;
+  border: 3px solid #b8520f; border-radius: 3px; box-shadow: 0 0 0 2px #7a3208;
+  animation: emPop 2.6s cubic-bezier(.2,1.5,.4,1) both;
+}
+.emote .eic { position: absolute; top: 4%; width: 22px; height: 22px; animation: emFloat 1.8s ease-out both; }
+.emote .eic svg { width: 100%; height: 100%; display: block; }
+.em-angry .etx { background: #ffc9b8; }
+.em-sad .etx, .em-lonely .etx, .em-disappointed .etx { background: #ead9f2; }
+@keyframes emPop { 0% { transform: translateX(-50%) scale(.3); opacity: 0; } 12% { transform: translateX(-50%) scale(1.15); opacity: 1; } 22% { transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { transform: translateX(-50%) translateY(-4px); opacity: 0; } }
+@keyframes emFloat { 0% { transform: translateY(14px) scale(.4); opacity: 0; } 25% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { transform: translateY(-26px) scale(1); opacity: 0; } }
+
+#avatar.em-hop svg   { animation: emHop .55s ease-out 2; }
+#avatar.em-sway svg  { animation: emSway 1.2s ease-in-out 1; }
+#avatar.em-droop svg { animation: emDroop 1.9s ease-in-out 1; }
+#avatar.em-shake svg { animation: emShake .4s linear 3; }
+#avatar.em-sink svg  { animation: emSink 1.9s ease-in-out 1; }
+#avatar.em-fade svg  { animation: emFade 1.9s ease-in-out 1; }
+@keyframes emHop   { 0%, 100% { transform: none; } 40% { transform: translateY(-9%) scale(1.04); } 70% { transform: translateY(0) scale(.97, 1.03); } }
+@keyframes emSway  { 0%, 100% { transform: none; } 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes emDroop { 0%, 100% { transform: none; filter: none; } 25%, 75% { transform: translateY(6%) scale(.96); filter: brightness(.9); } }
+@keyframes emShake { 0%, 100% { transform: none; } 25% { transform: translateX(-5%) rotate(-2deg); } 75% { transform: translateX(5%) rotate(2deg); } }
+@keyframes emSink  { 0%, 100% { transform: none; } 30%, 70% { transform: translateY(5%) rotate(-3deg); } }
+@keyframes emFade  { 0%, 100% { opacity: 1; } 35%, 65% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .emote .etx, .emote .eic, #avatar[class*="em-"] svg { animation: none !important; } }
+/* 窄版面：文字與圖示縮小 */
+@media (max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape) {
+  .emote .etx { font-size: 12px; padding: 0 6px; border-width: 2px; bottom: 6px; }
+  .emote .eic { width: 16px; height: 16px; }
+}
+body.kb .emote .etx { font-size: 11px; padding: 0 4px; }
+
+
+/* ----- 名牌上的好感度愛心：越高越大（--hs = 0–10 顆）----- */
+.aff { --k: 1; flex: none; display: block; width: calc((11px + var(--hs, 0) * 1.7px) * var(--k)); transition: width .4s cubic-bezier(.3,1.6,.5,1); }
+.aff svg { display: block; width: 100%; height: auto; }
+.aff.pop { animation: affPop .5s cubic-bezier(.3,1.8,.5,1); }
+@keyframes affPop { 0% { transform: scale(.6); } 60% { transform: scale(1.35); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .aff.pop { animation: none; } .aff { transition: none; } }

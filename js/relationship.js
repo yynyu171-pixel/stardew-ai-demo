@@ -58,7 +58,8 @@ function newRel() {
     trust: 5, familiarity: 0, resentment: 0, stage: 0,
     milestones: {}, lastTalkDay: 0, talkDays: 0, dayInfo: newDayInfo(),
     lastPromoteDay: -99, lastInitiativeDay: -99, pending: null,
-    turnsSinceRecall: 0, repeat: { intent: null, count: 0 }
+    turnsSinceRecall: 0, repeat: { intent: null, count: 0 },
+    romance: null            // null／'dating'／'engaged'／'married'（目前只有示範面板能切換，僅影響愛心顏色）
   };
 }
 function resetRel() { R = newRel(); }
@@ -71,6 +72,7 @@ function loadRel(d) {
   if (!d || typeof d !== 'object') return;
   ['trust', 'familiarity', 'resentment'].forEach((k) => { if (isNum(d[k])) R[k] = clamp(d[k], 0, 100); });
   if (Number.isInteger(d.stage) && d.stage >= 0 && d.stage < REL_STAGES.length) R.stage = d.stage;
+  if (['dating', 'engaged', 'married'].includes(d.romance)) R.romance = d.romance;
   if (d.milestones && typeof d.milestones === 'object') {
     Object.keys(MILESTONES).forEach((k) => { if (isNum(d.milestones[k])) R.milestones[k] = d.milestones[k]; });
   }
@@ -303,4 +305,21 @@ function relationshipSummary() {
     trust: t < 20 ? 'low' : t < 50 ? 'mid' : t < 75 ? 'high' : 'very_high',
     resentment: r < 10 ? 'none' : r < 30 ? 'slight' : r < 55 ? 'clear' : 'strong'
   };
+}
+
+
+// ----- 好感度愛心（頭像旁）：0–10 顆，由信任與熟悉度的平均換算（每 10 點 1 顆）-----
+function affectionHearts() {
+  return Math.max(0, Math.min(10, Math.floor((R.trust + R.familiarity) / 2 / 10)));
+}
+// 顏色：0–1 灰、2–3 黃、4–6 綠、7 以上粉紅；交往中洋紅；訂婚、結婚紅
+function affectionTier() {
+  if (R.romance === 'dating') return { key: 'dating', f: '#d4119e', d: '#97086f', zh: '交往中', en: 'Dating' };
+  if (R.romance === 'engaged') return { key: 'engaged', f: '#e02020', d: '#a01212', zh: '訂婚', en: 'Engaged' };
+  if (R.romance === 'married') return { key: 'married', f: '#e02020', d: '#a01212', zh: '結婚', en: 'Married' };
+  const h = affectionHearts();
+  if (h <= 1) return { key: 'gray', f: '#b9b3a8', d: '#8f897f', zh: '灰', en: 'gray' };
+  if (h <= 3) return { key: 'yellow', f: '#f4c430', d: '#c99a1a', zh: '黃', en: 'yellow' };
+  if (h <= 6) return { key: 'green', f: '#5fd35f', d: '#3a9b3a', zh: '綠', en: 'green' };
+  return { key: 'pink', f: '#ff7fb0', d: '#d9487f', zh: '粉紅', en: 'pink' };
 }

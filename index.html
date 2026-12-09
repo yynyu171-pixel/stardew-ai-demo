@@ -23,20 +23,20 @@
         <div id="dayfade" class="dayfade" aria-hidden="true"><div class="df-title"></div><div class="df-sub"></div></div>
 
         <div id="dialog" class="dialog hidden">
-          <div class="dhead">
-            <div id="avatar"></div>
-            <div class="dname">
-              <div class="npcname" data-en="Shane">謝恩</div>
-              <div id="moodLabel"></div>
-            </div>
-            <button id="closeDialog" data-en="Close">關閉對話</button>
-          </div>
-          <div id="log"></div>
-          <div id="status"></div>
-          <div class="row">
+          <div class="chatbox">
+            <div id="log"></div>
+            <div id="status"></div>
             <input id="input" type="text" maxlength="200" placeholder="輸入訊息" data-en-ph="Type a message" autocomplete="off">
-            <button id="send" data-en="Send">傳送</button>
-            <button id="retry" class="hidden" data-en="Reconnect">重新連線</button>
+            <div class="btnrow">
+              <button id="retry" class="hidden" data-en="Reconnect">重新連線</button>
+              <button id="closeDialog" data-en="Close">關閉對話</button>
+              <button id="send" data-en="Send">傳送</button>
+            </div>
+          </div>
+          <div class="portraitbox">
+            <div class="frame"><div id="avatar"></div></div>
+            <div class="nameplate"><span id="mdot" class="aff" role="img"></span><span class="npcname" data-en="Shane">謝恩</span></div>
+            <div id="moodLabel"></div>
           </div>
         </div>
       
@@ -55,7 +55,7 @@
 <aside class="side">
   <header class="topbar">
     <h1 data-en="Chat with Shane">與謝恩對話</h1>
-    <span class="ver">v15</span>
+    <span class="ver">v18</span>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
     <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="聲音設定"></button>
@@ -72,7 +72,7 @@
     <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
     <section data-page="mood" hidden><div class="small" data-en="Calculated by code, not chosen by the AI. The dark line is the baseline.">由程式計算，不是 AI 自己決定。深色細線是平常的基準值。</div><div id="mood" class="mood"></div></section>
     <section data-page="mem" hidden><div class="title"><span data-en="Shane’s memories">謝恩的記憶</span> <small id="memCount"></small></div><div id="memories"></div><div class="small" data-en="Saves stay in your browser; related memories are sent with chats. Delete any time.">存檔只在你的瀏覽器裡；相關記憶會隨對話送出。可以隨時刪除。</div><button id="resetSlot" data-en="Reset this save">重設此存檔</button></section>
-    <section data-page="demo" hidden><div class="small" data-en="No AI calls; same rules as real chats.">不呼叫 AI；規則與真實對話完全相同。</div><div class="demobtns"><button id="demoSkip" data-en="Skip a day (no interaction)">快轉一天（沒有互動）</button><button id="demoDay" data-en="Demo day (care + company)">示範一天（關心＋陪伴）</button><button id="demoWeek" data-en="Demo 7 days (care + company daily)">示範 7 天（每天關心＋陪伴）</button><button id="demoHurt" data-en="Demo: say something hurtful">示範：說了傷人的話</button><button id="demoApology" data-en="Demo: apologize">示範：道歉</button></div></section>
+    <section data-page="demo" hidden><div class="small" data-en="No AI calls; same rules as real chats.">不呼叫 AI；規則與真實對話完全相同。</div><div class="demobtns"><button id="demoSkip" data-en="Skip a day (no interaction)">快轉一天（沒有互動）</button><button id="demoDay" data-en="Demo day (care + company)">示範一天（關心＋陪伴）</button><button id="demoWeek" data-en="Demo 7 days (care + company daily)">示範 7 天（每天關心＋陪伴）</button><button id="demoHurt" data-en="Demo: say something hurtful">示範：說了傷人的話</button><button id="demoRomance" data-en="Demo: cycle romance status (none → dating → engaged → married)">示範：切換戀愛狀態（無→交往中→訂婚→結婚）</button><button id="demoApology" data-en="Demo: apologize">示範：道歉</button></div></section>
   </div>
   <div class="panel whybox"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="why"></div></div>
   <footer class="note"><span data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</span></footer>

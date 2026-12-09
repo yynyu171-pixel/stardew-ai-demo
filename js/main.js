@@ -305,7 +305,25 @@ const UNMET_TEXT = {
 };
 
 let relPrev = null;          // 上一次畫面上的數值，用來決定哪幾顆心要跳動
+// 頭像名牌上的好感度愛心：顏色看階段／戀愛狀態，好感度越高愛心越大
+let affPrev = null;
+function renderAffHeart() {
+  const el = $('mdot');
+  if (!el) return;
+  const hearts = affectionHearts(), tier = affectionTier();
+  el.innerHTML = Pix.heart(tier.f, tier.d);
+  el.style.setProperty('--hs', hearts);
+  const label = tier.key === 'dating' || tier.key === 'engaged' || tier.key === 'married'
+    ? L(`好感度 ${hearts}／10 · ${tier.zh}`, `Affection ${hearts}/10 · ${tier.en}`)
+    : L(`好感度 ${hearts}／10`, `Affection ${hearts}/10`);
+  el.title = label; el.setAttribute('aria-label', label);
+  const sig = hearts + '|' + tier.key;
+  if (affPrev !== null && affPrev !== sig && !REDUCED) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  affPrev = sig;
+}
+
 function renderRelationship() {
+  renderAffHeart();
   const box = $('rel');
   box.innerHTML = '';
 
@@ -333,7 +351,8 @@ function renderRelationship() {
   });
   box.appendChild(rows);
   const legend = document.createElement('div'); legend.className = 'small';
-  legend.textContent = L('每顆心 = 10 點。', 'Each heart = 10 points.');
+  legend.textContent = L('每顆心 = 10 點。頭像旁的愛心＝好感度（信任與熟悉的平均，0–10 顆）：0–1 灰、2–3 黃、4–6 綠、7 以上粉紅，交往中洋紅，訂婚與結婚紅；好感度越高愛心越大。',
+    'Each heart = 10 points. The heart by the portrait shows affection (average of trust and familiarity, 0–10): 0–1 gray, 2–3 yellow, 4–6 green, 7+ pink, dating magenta, engaged/married red. Higher affection, bigger heart.');
   box.appendChild(legend);
   relPrev = { stage: R.stage, trust: R.trust, familiarity: R.familiarity, resentment: R.resentment };
 
@@ -505,6 +524,7 @@ function fail(code) {
 }
 
 // 玩家說話 → 一般回應
+let emoteIntensity = 2;
 async function requestReply() {
   const sess = dialogSession;
   setBusy(true);
@@ -529,6 +549,7 @@ async function requestReply() {
     setStatus('', false);
     const intent = INTENT_NAME[data.playerIntent] ? data.playerIntent : 'neutral';
     const intensity = [1, 2, 3].includes(data.intensity) ? data.intensity : 2;
+    emoteIntensity = intensity;
     const res = processPlayerIntent(intent, intensity);
     const mem = considerMemory(data.memory, intensity, res.moodChanges, S.day);
     saveState();
@@ -540,6 +561,7 @@ async function requestReply() {
   }
   setBusy(false);
   renderMood();
+  if (ok && dialogOpen) showEmote(currentExpression(), emoteIntensity);
 }
 
 // 謝恩主動開口：玩家按 E 同意之後才會呼叫 AI
@@ -583,6 +605,7 @@ async function requestInitiative() {
   }
   setBusy(false);
   renderMood();
+  if (ok && dialogOpen) showEmote(currentExpression(), 1);
 }
 
 function send() {
@@ -631,6 +654,7 @@ function closeDialog() {
   if (!dialogOpen) return;
   dialogOpen = false;
   document.body.classList.remove('chatting');
+  clearEmote();
   if (tabBeforeChat) { const t = document.querySelector(`[data-tab="${tabBeforeChat}"]`); tabBeforeChat = null; if (t) t.click(); }
   dialogSession += 1;
   history = [];                       // 關閉就清除短期對話紀錄（長期記憶、情緒、關係會保留）
@@ -676,6 +700,15 @@ $('demoWeek').addEventListener('click', () => {
   if (grew) setTimeout(() => World.emote('levelup'), 1100);
   pingTab('rel');
   setWhy(() => L('（示範）連續 7 天，每天都有關心與陪伴。可以看到：信任與熟悉度每天都有增加上限，關係階段也是一階一階慢慢升上去。', '(Demo) 7 days of care and company. Trust and familiarity are capped daily, and the bond rises one level at a time.'));
+});
+$('demoRomance').addEventListener('click', () => {
+  const order = [null, 'dating', 'engaged', 'married'];
+  R.romance = order[(order.indexOf(R.romance) + 1) % order.length];
+  const names = { dating: ['交往中（洋紅愛心）', 'Dating (magenta heart)'], engaged: ['訂婚（紅色愛心）', 'Engaged (red heart)'], married: ['結婚（紅色愛心）', 'Married (red heart)'] };
+  saveState(); renderRelationship();
+  setWhy(() => R.romance
+    ? L(`（示範）戀愛狀態：${names[R.romance][0]}。目前只影響愛心顏色，不影響數值。`, `(Demo) Romance status: ${names[R.romance][1]}. Only changes the heart color, not any values.`)
+    : L('（示範）戀愛狀態已取消，愛心依好感度顯示。', '(Demo) Romance status cleared; the heart follows affection.'));
 });
 $('demoHurt').addEventListener('click', () => demoIntent('hurtful', 3));
 $('demoApology').addEventListener('click', () => demoIntent('apology', 2));
