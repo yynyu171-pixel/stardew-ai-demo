@@ -6,24 +6,29 @@
   let step = -1, seen = new Set(), weekDone = false, marked = [];
 
   const STEPS = [
-    { text: () => L('走到謝恩旁邊（WASD、方向鍵或畫面上的按鈕）。', 'Walk up to Shane (WASD, arrow keys or on-screen buttons).'),
+    { text: () => L('歡迎！先走到謝恩旁邊。用鍵盤的 WASD 或方向鍵移動；手機請按畫面上的方向鈕。', 'Welcome! First, walk up to Shane. Use WASD or the arrow keys; on a phone, use the on-screen buttons.'),
       done: () => World.nearShane() || dialogOpen },
-    { text: () => L('按 E 或「對話」按鈕開始聊天。', 'Press E or the Talk button.'), hl: () => ['#talkBtn'], done: () => dialogOpen },
-    { text: () => L('試著關心他。AI 連不上的話，直接按「下一步」。', 'Show him you care. If the AI can’t connect, press Next.'), hl: () => ['#input'],
+    { text: () => L('靠近之後，按鍵盤的 E（或畫面上的「對話」按鈕），就能和他說話。', 'When you are close, press E (or the Talk button) to start talking.'),
+      hl: () => ['#talkBtn'], done: () => dialogOpen },
+    { text: () => L('像跟朋友聊天一樣打字就好，不用想太多。第一次可以按「帶入範例句」，再按「傳送」。AI 連不上的話，按「下一步」。', 'Just type like you would to a friend. For your first time, press “Use an example”, then Send. If the AI can’t connect, press Next.'), hl: () => ['#input'],
       done: () => history.some((m) => m.role === 'user') && history[history.length - 1].role === 'npc' },
-    { text: () => mobile.matches ? L('關閉對話，點「本輪」看發生了什麼。', 'Close the chat and open “Turn” to see what happened.') : L('看右下角「這一輪發生了什麼」。', 'Check “What happened this turn” at the bottom right.'),
+    { text: () => L('看頭像旁邊的小愛心：它是「好感度」，從灰色開始，最多 10 顆。你對他越好，愛心就越大、顏色也會變（灰→黃→綠→粉紅）。', 'See the small heart by his portrait: that is “Affection”, up to 10. The kinder you are, the bigger it grows and its color changes (gray → yellow → green → pink).'),
+      hl: () => ['#mdot'] },
+    { text: () => mobile.matches ? L('關閉對話，點上方的「本輪」，可以看到這一句話造成了什麼變化。', 'Close the chat and open “Turn” to see what your message changed.') : L('看右下角「這一輪發生了什麼」，它會告訴你剛剛那句話造成了什麼變化。', 'Check “What happened this turn” at the bottom right to see what your message changed.'),
       hl: () => [mobile.matches ? '[data-tab="why"]' : '.whybox'] },
-    { text: () => L('點「情緒」和「記憶」分頁，看看有什麼變化。', 'Open the Mood and Memory tabs to see changes.'),
-      hl: () => ['[data-tab="mood"]', '[data-tab="mem"]'], done: () => seen.has('mood') && seen.has('mem') },
-    { text: () => L('關閉對話，到「示範」分頁按「示範 7 天」。這會改變目前存檔，之後可在「記憶」分頁重設。', 'Close the chat, open Demo and press “Demo 7 days”. This changes the current save; you can reset it in Memory.'),
+    { text: () => L('點「關係」分頁：這裡的 10 顆心就是好感度，和頭像旁的愛心數量、顏色都一樣。再點一下「情緒」和「記憶」分頁，看看謝恩的心情和他記住了什麼。', 'Open the Bond tab: its 10 hearts are the same Affection as the portrait heart (same count, same color). Then open Mood and Memory to see how Shane feels and what he remembers.'),
+      hl: () => ['[data-tab="rel"]', '[data-tab="mood"]', '[data-tab="mem"]'], done: () => seen.has('rel') && seen.has('mood') && seen.has('mem') },
+    { text: () => L('好感度要慢慢累積，每天有上限，所以別急。聊完可以按「睡覺」跳到隔天，明天再來找他聊。', 'Affection builds slowly, with a daily limit, so no rush. When you finish, press Sleep to skip to the next day and visit him again.'),
+      hl: () => ['#sleep'] },
+    { text: () => L('（選擇性）想快點看到成長？關閉對話，到「示範」分頁按「示範 7 天」。這會改變目前存檔，之後可在「記憶」分頁重設。不想試就按「下一步」。', '(Optional) Want to see growth faster? Close the chat, open Demo and press “Demo 7 days”. This changes the current save; you can reset it in Memory. Press Next to skip.'),
       hl: () => ['[data-tab="demo"]', '#demoWeek'], done: () => weekDone },
-    { text: () => L('完成！到「關係」分頁看看成長。按「？」可以重看。', 'Done! See your progress in the Bond tab. Press “？” to replay.'), hl: () => ['[data-tab="rel"]'] }
+    { text: () => L('完成！按「完成」之後，左上角會出現任務欄，帶你試試剛剛沒提到的功能。想重看說明，隨時按右上角的「？」。', 'Done! After you press Finish, a quest list appears at the top left with things the guide didn’t cover. Press “？” any time to replay this.'), hl: () => ['#helpBtn'] }
   ];
 
   function clearMarks() { marked.forEach((el) => el.classList.remove('hl')); marked = []; }
-  function end() { step = -1; clearMarks(); card.classList.add('hidden'); document.body.classList.remove('guiding'); }
+  function end(toQuests) { step = -1; clearMarks(); card.classList.add('hidden'); document.body.classList.remove('guiding'); if (toQuests === true && window.Quests) Quests.open(true); }
   function go(n) {
-    if (n >= STEPS.length) return end();
+    if (n >= STEPS.length) { try { localStorage.setItem('shane_guide_done', '1'); } catch (e) {} return end(true); }
     step = n; seen = new Set(); weekDone = false;
     card.classList.remove('hidden'); document.body.classList.add('guiding');
     render();
@@ -46,7 +51,7 @@
   }, 300);
 
   $('guideNext').addEventListener('click', () => go(step + 1));
-  $('guideEnd').addEventListener('click', end);
+  $('guideEnd').addEventListener('click', () => end(true));
   $('guideFill').addEventListener('click', () => {
     $('input').value = L('你今天看起來很累，還好嗎？', 'You look tired today. Are you okay?');
     $('input').focus();
@@ -58,8 +63,8 @@
   }));
   mobile.addEventListener('change', () => { if (!mobile.matches && side.dataset.view === 'why') tab('rel').click(); });
 
-  function openIntro() { end(); if (dialogOpen) closeDialog(); keys.clear(); intro.showModal(); }
-  intro.addEventListener('close', () => { try { localStorage.setItem('shane_intro_seen', '1'); } catch (e) {} });
+  function openIntro() { end(false); if (dialogOpen) closeDialog(); keys.clear(); intro.showModal(); }
+  intro.addEventListener('close', () => { try { localStorage.setItem('shane_intro_seen', '1'); } catch (e) {} if (step < 0 && window.Quests) Quests.open(true); });
   $('helpBtn').addEventListener('click', openIntro);
   $('startGuide').addEventListener('click', () => { intro.close(); go(0); });
   $('skipIntro').addEventListener('click', () => intro.close());
@@ -79,5 +84,5 @@
 
   let firstVisit = true;
   try { firstVisit = !localStorage.getItem('shane_intro_seen'); } catch (e) {}
-  if (firstVisit) openIntro();
+  if (firstVisit) openIntro(); else if (window.Quests) Quests.open(false);
 })();

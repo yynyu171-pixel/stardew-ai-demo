@@ -19,6 +19,7 @@
           <div id="hudTime" class="time"></div>
         </div>
 
+        <div id="quests" class="quests hidden" aria-label="Quests"></div>
         <div id="notes" class="notes" aria-live="polite"></div>
         <div id="dayfade" class="dayfade" aria-hidden="true"><div class="df-title"></div><div class="df-sub"></div></div>
 
@@ -55,7 +56,7 @@
 <aside class="side">
   <header class="topbar">
     <h1 data-en="Chat with Shane">與謝恩對話</h1>
-    <span class="ver">v19</span>
+    <span class="ver">v21</span>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
     <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="聲音設定"></button>
@@ -83,11 +84,12 @@
 <script src="js/i18n.js"></script>
 <dialog id="intro" class="panel">
   <h2 data-en="Welcome to Chat with Shane">歡迎來和謝恩聊天</h2>
-  <p data-en="Talk with Shane. His mood, your bond and his memories change with what you say.">和謝恩聊天，他的情緒、你們的關係和他的記憶會跟著你說的話改變。</p>
-  <p data-en="The AI speaks and reads your tone; the numbers are calculated by code.">AI 負責說話和判斷語氣，數值由程式計算。</p>
-  <p data-en="Walk up to him, start a chat, and type.">走到他旁邊、開始對話、輸入文字，就可以了。</p>
+  <p data-en="This is a small town where you can chat with Shane by typing. He remembers what you say, his mood changes, and his Affection hearts slowly grow.">這是一個小鎮，你可以用打字和謝恩聊天。他會記得你說過的話、心情會改變，好感度愛心也會慢慢增加。</p>
+  <p data-en="How to play: 1) Walk up to Shane. 2) Press E to talk. 3) Type something kind, like a message to a friend.">玩法很簡單：①走到謝恩旁邊 ②按 E 開始對話 ③像跟朋友說話一樣打字（例如關心他）。</p>
+  <p data-en="The heart by his portrait is Affection, up to 10 hearts. It starts gray and changes color as you get closer. The Bond tab shows the same 10 hearts.">頭像旁的愛心是「好感度」，最多 10 顆，從灰色開始，越熟越有顏色。右邊「關係」分頁看到的也是同樣的 10 顆心。</p>
+  <p data-en="No need to understand the numbers; the AI talks and the code does the math. Just start chatting.">不用看懂數值：AI 負責說話，數值由程式計算。先聊聊看就好。</p>
   <p class="small" data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</p>
-  <div class="btns"><button id="startGuide" data-en="Start tutorial">開始引導</button><button id="skipIntro" data-en="Just play">直接玩</button><button id="introLang">中文 / English</button></div>
+  <div class="btns"><button id="startGuide" data-en="Start tutorial">開始新手引導</button><button id="skipIntro" data-en="Just play">直接玩</button><button id="introLang">中文 / English</button></div>
 </dialog>
 <div id="guide" class="panel hidden" aria-live="polite">
   <div id="guideText"></div>
@@ -102,6 +104,7 @@
 <script src="js/avatar.js"></script>
 <script src="js/world.js"></script>
 <script src="js/main.js"></script>
+<script src="js/quests.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/viewport.js"></script>
 </body>

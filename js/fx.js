@@ -66,10 +66,10 @@ const HEART_COLORS = {
 };
 
 // ----- 愛心列：每顆心代表 10 點，最後一顆依像素欄位部分填滿 -----
-function heartRow(kind, value, prev, big) {
+function heartRow(kind, value, prev, big, colors) {
   const row = document.createElement('div');
   row.className = 'hearts' + (big ? ' big' : '');
-  const [f, d] = HEART_COLORS[kind];
+  const [f, d] = colors || HEART_COLORS[kind];
   const full = kind === 'resentment' ? Pix.broken(f, d) : Pix.heart(f, d);
   const empty = Pix.heartEmpty();
   const n = big ? REL_STAGES.length : 10;

@@ -200,6 +200,7 @@ function resetCurrentSlot() {
   saveState();
   setWhy(() => L(`存檔 ${slot} 已重設。`, `Save ${slot} was reset.`));
   renderAll();
+  if (window.Quests) Quests.emit('reset');
 }
 
 // =====================================================
@@ -212,6 +213,7 @@ function processPlayerIntent(intent, intensity) {
   R.lastTalkDay = S.day;
   const ms = detectMilestones(intent, intensity, pre, S.day);
   const st = updateStage(S.day);
+  if (window.Quests) Quests.emit('intent', { intent, intensity });
   return { intent, intensity, moodChanges, rel, ms, st };
 }
 
@@ -330,20 +332,34 @@ function renderRelationship() {
   const head = document.createElement('div'); head.className = 'relhead';
   const name = document.createElement('div'); name.className = 'stagename';
   name.textContent = T(REL_STAGES[R.stage].name);
-  // 關係階段：五顆大愛心（像原作的好感度愛心）
+  // 關係階段：只顯示文字（愛心統一留給「好感度」，共 10 顆）
   const prev = relPrev;
-  const track = heartRow('stage', R.stage + 1, prev ? prev.stage + 1 : null, true);
-  track.title = REL_STAGES.map((s) => T(s.name)).join(' → ');
-  track.setAttribute('role', 'img');
-  track.setAttribute('aria-label', L(`關係階段 ${R.stage + 1}／${REL_STAGES.length}`, `Bond level ${R.stage + 1} of ${REL_STAGES.length}`));
-  head.appendChild(name); head.appendChild(track);
+  const stageNo = document.createElement('div'); stageNo.className = 'small';
+  stageNo.textContent = L(`第 ${R.stage + 1}／${REL_STAGES.length} 階`, `Level ${R.stage + 1} of ${REL_STAGES.length}`);
+  stageNo.title = REL_STAGES.map((s) => T(s.name)).join(' → ');
+  head.appendChild(name); head.appendChild(stageNo);
   box.appendChild(head);
 
-  // 信任、熟悉：每顆心 10 點；不滿用紫色的碎心表示
+  // 好感度：10 顆心，數量與顏色跟頭像旁的愛心完全相同
+  const hearts = affectionHearts(), tier = affectionTier();
   const rows = document.createElement('div'); rows.className = 'heartgrid';
+  const al = document.createElement('div'); al.className = 'hlabel aff-label'; al.textContent = L('好感度', 'Affection');
+  const ar = heartRow('affection', hearts * 10, prev ? prev.aff * 10 : null, false, [tier.f, tier.d]);
+  ar.id = 'affRow';
+  ar.setAttribute('role', 'img');
+  ar.setAttribute('aria-label', L(`好感度 ${hearts}／10`, `Affection ${hearts}/10`));
+  const av = document.createElement('div'); av.className = 'val aff-label'; av.id = 'affVal';
+  av.textContent = `${hearts}／10`;
+  rows.appendChild(al); rows.appendChild(ar); rows.appendChild(av);
+
+  const sub = document.createElement('div'); sub.className = 'small subhead';
+  sub.textContent = L('好感度由下面兩項平均而來（每顆心 10 點）', 'Affection is the average of the two below (10 points per heart)');
+  rows.appendChild(sub);
+
+  // 信任、熟悉用同一種顏色；不滿用紫色的碎心表示
   [['trust', '信任'], ['familiarity', '熟悉'], ['resentment', '不滿']].forEach(([k, n]) => {
     const l = document.createElement('div'); l.className = 'hlabel'; l.textContent = T(n);
-    const hr = heartRow(k, R[k], prev ? prev[k] : null, false);
+    const hr = heartRow(k, R[k], prev ? prev[k] : null, false, k === 'resentment' ? null : [tier.f, tier.d]);
     hr.setAttribute('role', 'img');
     hr.setAttribute('aria-label', `${T(n)} ${Math.round(R[k])} / 100`);
     const v = document.createElement('div'); v.className = 'val'; v.textContent = Math.round(R[k]);
@@ -351,10 +367,10 @@ function renderRelationship() {
   });
   box.appendChild(rows);
   const legend = document.createElement('div'); legend.className = 'small';
-  legend.textContent = L('每顆心 = 10 點。頭像旁的愛心＝好感度（信任與熟悉的平均，0–10 顆）：0–1 灰、2–3 黃、4–6 綠、7 以上粉紅，交往中洋紅，訂婚與結婚紅；好感度越高愛心越大。',
-    'Each heart = 10 points. The heart by the portrait shows affection (average of trust and familiarity, 0–10): 0–1 gray, 2–3 yellow, 4–6 green, 7+ pink, dating magenta, engaged/married red. Higher affection, bigger heart.');
+  legend.textContent = L('好感度共 10 顆心，和頭像旁的愛心一樣。顏色代表階段：0–1 顆灰、2–3 顆黃、4–6 顆綠、7 顆以上粉紅；交往中洋紅，訂婚與結婚紅。',
+    'Affection has 10 hearts, the same as the heart by the portrait. Color shows the stage: 0–1 gray, 2–3 yellow, 4–6 green, 7+ pink; dating magenta, engaged/married red.');
   box.appendChild(legend);
-  relPrev = { stage: R.stage, trust: R.trust, familiarity: R.familiarity, resentment: R.resentment };
+  relPrev = { aff: hearts, stage: R.stage, trust: R.trust, familiarity: R.familiarity, resentment: R.resentment };
 
   const next = document.createElement('div'); next.className = 'small';
   if (R.stage < REL_STAGES.length - 1) {
@@ -404,7 +420,7 @@ function renderMemories() {
     const stars = document.createElement('span'); stars.className = 'stars';
     stars.textContent = '★'.repeat(m.importance) + '☆'.repeat(5 - m.importance);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = L('刪除', 'Delete');
-    del.addEventListener('click', () => { removeMemory(m.id); saveState(); renderMemories(); renderRelationship(); });
+    del.addEventListener('click', () => { removeMemory(m.id); saveState(); renderMemories(); renderRelationship(); if (window.Quests) Quests.emit('delmem'); });
     top.appendChild(tag); top.appendChild(stars); top.appendChild(del);
     const text = document.createElement('div'); text.className = 'memtext'; text.textContent = T(m.summary);
     const meta = document.createElement('div'); meta.className = 'memmeta';
@@ -556,6 +572,7 @@ async function requestReply() {
     explain(res, mem, false);
     renderRelationship();
     renderMemories();
+    if (window.Quests) Quests.emit('chat', { intent, intensity, mem });
   } else {
     fail(data.error);
   }
@@ -600,6 +617,7 @@ async function requestInitiative() {
     saveState();
     setWhy(() => L('謝恩主動開口（主動互動）。這一輪只是他說話，不會改變情緒或關係數值。', 'Shane spoke first. This turn changes no mood or bond values.'));
     renderAll();
+    if (window.Quests) Quests.emit('initiative');
   } else {
     fail(data.error);
   }
@@ -706,6 +724,7 @@ $('demoRomance').addEventListener('click', () => {
   R.romance = order[(order.indexOf(R.romance) + 1) % order.length];
   const names = { dating: ['交往中（洋紅愛心）', 'Dating (magenta heart)'], engaged: ['訂婚（紅色愛心）', 'Engaged (red heart)'], married: ['結婚（紅色愛心）', 'Married (red heart)'] };
   saveState(); renderRelationship();
+  if (window.Quests) Quests.emit('romance');
   setWhy(() => R.romance
     ? L(`（示範）戀愛狀態：${names[R.romance][0]}。目前只影響愛心顏色，不影響數值。`, `(Demo) Romance status: ${names[R.romance][1]}. Only changes the heart color, not any values.`)
     : L('（示範）戀愛狀態已取消，愛心依好感度顯示。', '(Demo) Romance status cleared; the heart follows affection.'));
@@ -740,6 +759,7 @@ $('talkBtn').addEventListener('click', () => { if (World.nearShane()) openDialog
 $('sleep').addEventListener('click', () => {
   if (dialogOpen) closeDialog();
   newDay(() => L('你上床睡覺了。', 'You went to bed.'));
+  if (window.Quests) Quests.emit('sleep');
 });
 $('resetSlot').addEventListener('click', () => {
   if (confirm(L(`確定要重設存檔 ${slot} 嗎？謝恩的情緒、關係與記憶都會清除。`, `Reset save ${slot}? Shane’s mood, bond and memories will be erased.`))) resetCurrentSlot();
