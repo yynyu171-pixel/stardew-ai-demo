@@ -634,3 +634,40 @@ body.chatting .quests .q-list { max-height: 9vh; }
   .q-list { max-height: 60vh; }
   body.chatting .quests { display: none; }
 }
+
+/* ----- 設定面板（聲音＋字體大小）----- */
+.sp-title { font-weight: bold; font-size: 16px; border-bottom: 2px solid #c99a5b; padding-bottom: 4px; }
+.sp-sec { font-weight: bold; font-size: 13px; color: #7a5a30; margin-top: 2px; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.seg button { margin: 0; padding: 4px 0; font-size: 13px; }
+.seg button.on { background: #e8c98a; box-shadow: 0 0 0 2px #8b5a2b inset; font-weight: bold; }
+.soundpanel { width: 250px; }
+
+/* ----- 字體大小（--ts 由設定面板控制）＋任務欄字體調大 ----- */
+:root { --ts: 1; }
+.msg .bubble { font-size: calc(17px * var(--ts)); }
+.msg.sys .bubble, #status { font-size: calc(14px * var(--ts)); }
+.chatbox input[type=text] { font-size: calc(17px * var(--ts)); }
+.mood, #why, .empty, .memtext, .heartgrid { font-size: calc(14px * var(--ts)); }
+.small, .memmeta { font-size: calc(12px * var(--ts)); }
+#guide { font-size: calc(14px * var(--ts)); }
+.hn { font-size: calc(14px * var(--ts)); }
+.quests { font-size: calc(15px * var(--ts)); width: min(270px, 44%); }
+.q-count { font-size: calc(13px * var(--ts)); }
+.q-cat { font-size: calc(11px * var(--ts)); }
+.q-hint { font-size: calc(13.5px * var(--ts)); }
+.q-skip { font-size: calc(12px * var(--ts)); }
+@media (max-width: 800px) and (min-height: 501px) {
+  .quests { font-size: calc(13.5px * var(--ts)); width: calc(100% - 150px); }
+  .q-hint { font-size: calc(12.5px * var(--ts)); }
+  .hn { font-size: calc(12px * var(--ts)); }
+  #guide { font-size: calc(14px * var(--ts)); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .msg .bubble { font-size: calc(15px * var(--ts)); }
+  .hn { font-size: calc(12px * var(--ts)); }
+  #guide { font-size: calc(12px * var(--ts)); }
+  .quests { font-size: calc(12.5px * var(--ts)); width: min(240px, 55%); }
+  .q-hint { font-size: calc(11.5px * var(--ts)); }
+  .q-cat { font-size: calc(10px * var(--ts)); }
+}

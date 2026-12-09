@@ -65,8 +65,8 @@
       zh: '切換成英文', en: 'Switch the language',
       hz: () => '按右上角的語言鈕，介面、說明與謝恩的台詞都會切換。', he: () => 'Press the language button at the top right to switch the UI and Shane’s lines.' },
     { id: 'sound', global: true, cat: 'ui', hl: ['#soundBtn'],
-      zh: '調整聲音', en: 'Adjust the sound',
-      hz: () => '點喇叭圖示，可以調音樂、音效或全部靜音（M）。', he: () => 'Click the speaker icon to adjust music, effects, or mute everything (M).' },
+      zh: '調整設定', en: 'Open the settings',
+      hz: () => '點右上角的齒輪圖示，可以調音樂、音效、全部靜音（M），也能改字體大小。', he: () => 'Click the gear icon at the top right to adjust music, effects, mute (M), or change the text size.' },
     { id: 'slot', global: true, cat: 'ui', hl: ['#slot'],
       zh: '換一個存檔欄位', en: 'Switch to another save slot',
       hz: () => '每個存檔的情緒、關係與記憶互相獨立，可以試試不同的相處方式。', he: () => 'Each save has its own mood, bond and memories, so you can try different ways of treating him.' }

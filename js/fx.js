@@ -53,6 +53,7 @@ const Pix = (function () {
     warn: () => grid(['..oo..', '.oRRo.', '.oWRo.', '.oWRo.', '.oRRo.', '..oo..', '.oRRo.', '..oo..'],
       { o: '#5b1a1a', R: '#d84a3a', W: '#ff9a8a' }),
     music: () => grid(['...oooo', '...oYYo', '...o..o', '...o..o', '.ooo.oo', 'oYYooYo', 'oYYo.o.', '.oo....'], { o: '#5b3a1a', Y: '#e8b45a' }),
+    gear: () => grid(['...ooo...', '.oo.Y.oo.', '.oYYYYYo.', 'ooYYoYYoo', 'oYYo.oYYo', 'ooYYoYYoo', '.oYYYYYo.', '.oo.Y.oo.', '...ooo...'], { o: '#5b3a1a', Y: '#e8b45a' }),
     musicOff: () => grid(['R..oooo', '.R.oYYo', '..Ro..o', '...R..o', '.oooRoo', 'oYYooRo', 'oYYo.oR', '.oo....'], { o: '#5b3a1a', Y: '#e8b45a', R: '#d84a3a' })
   };
   return S;
@@ -201,14 +202,26 @@ function dayTransition(title, sub) {
   function sync() {
     const p = Sound.prefs;
     vm.value = p.music; vs.value = p.sfx; mute.checked = p.muted;
-    btn.innerHTML = (p.muted || (p.music === 0 && p.sfx === 0)) ? Pix.musicOff() : Pix.music();
-    btn.setAttribute('aria-label', L('聲音設定', 'Sound settings'));
+    btn.innerHTML = Pix.gear();
+    btn.setAttribute('aria-label', L('設定', 'Settings'));
     btn.classList.toggle('off', p.muted);
   }
   function setOpen(v) {
     panel.classList.toggle('hidden', !v);
     btn.setAttribute('aria-expanded', String(v));
   }
+  // 字體大小：存在瀏覽器裡，全站共用
+  const fsBtns = Array.from(document.querySelectorAll('#fsSeg button'));
+  function setScale(v, save) {
+    document.documentElement.style.setProperty('--ts', String(v));
+    fsBtns.forEach((b) => { const on = +b.dataset.fs === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (save) try { localStorage.setItem('shane_fontscale', String(v)); } catch (e) {}
+    window.dispatchEvent(new Event('resize'));
+  }
+  fsBtns.forEach((b) => b.addEventListener('click', () => setScale(+b.dataset.fs, true)));
+  let fs0 = 1;
+  try { const v = parseFloat(localStorage.getItem('shane_fontscale')); if (fsBtns.some((b) => +b.dataset.fs === v)) fs0 = v; } catch (e) {}
+  setScale(fs0, false);
   btn.addEventListener('click', (e) => { e.stopPropagation(); setOpen(panel.classList.contains('hidden')); });
   document.addEventListener('pointerdown', (e) => { if (!panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) setOpen(false); });
   vm.addEventListener('input', () => { Sound.set('music', +vm.value); sync(); });
