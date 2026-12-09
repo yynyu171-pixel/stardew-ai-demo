@@ -573,8 +573,12 @@ body.kb .emote .etx { font-size: 11px; padding: 0 4px; }
 
 
 /* ----- 名牌上的好感度愛心：越高越大（--hs = 0–10 顆）----- */
-.aff { --k: 1; flex: none; display: block; width: calc((11px + var(--hs, 0) * 1.7px) * var(--k)); transition: width .4s cubic-bezier(.3,1.6,.5,1); }
+.aff { --k: 1; flex: none; display: block; width: calc((12px + var(--hs, 0) * 3.8px) * var(--k)); transition: width .4s cubic-bezier(.3,1.6,.5,1); }
 .aff svg { display: block; width: 100%; height: auto; }
 .aff.pop { animation: affPop .5s cubic-bezier(.3,1.8,.5,1); }
 @keyframes affPop { 0% { transform: scale(.6); } 60% { transform: scale(1.35); } 100% { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .aff.pop { animation: none; } .aff { transition: none; } }
+
+/* 電腦版：愛心最大約 50px，名牌預留高度，愛心變大時版面不會跳動 */
+.nameplate { min-height: 66px; }
+@media (max-width: 800px) and (min-height: 501px), (max-height: 500px) and (orientation: landscape) { .nameplate { min-height: 0; } }
