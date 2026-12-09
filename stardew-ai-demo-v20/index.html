@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>星谷小鎮：與謝恩對話（非官方同人作品）</title>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<section class="stagecol">
+<div class="stage">
+        <canvas id="world" width="384" height="256"></canvas>
+
+        <div class="hud">
+          <div id="hudWeekday"></div>
+          <div id="hudSeason"></div>
+          <div id="hudTime" class="time"></div>
+        </div>
+
+        <div id="notes" class="notes" aria-live="polite"></div>
+        <div id="dayfade" class="dayfade" aria-hidden="true"><div class="df-title"></div><div class="df-sub"></div></div>
+
+        <div id="dialog" class="dialog hidden">
+          <div class="chatbox">
+            <div id="log"></div>
+            <div id="status"></div>
+            <input id="input" type="text" maxlength="200" placeholder="輸入訊息" data-en-ph="Type a message" autocomplete="off">
+            <div class="btnrow">
+              <button id="retry" class="hidden" data-en="Reconnect">重新連線</button>
+              <button id="closeDialog" data-en="Close">關閉對話</button>
+              <button id="send" data-en="Send">傳送</button>
+            </div>
+          </div>
+          <div class="portraitbox">
+            <div class="frame"><div id="avatar"></div></div>
+            <div class="nameplate"><span id="mdot" class="aff" role="img"></span><span class="npcname" data-en="Shane">謝恩</span></div>
+            <div id="moodLabel"></div>
+          </div>
+        </div>
+      
+  <div class="dpad">
+    <button type="button" data-key="ArrowUp" aria-label="Up"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(0 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowLeft" aria-label="Left"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(-90 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowDown" aria-label="Down"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(180 12 12)"/></svg></button>
+    <button type="button" data-key="ArrowRight" aria-label="Right"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(90 12 12)"/></svg></button>
+  </div>
+  <div class="helpbar">
+    <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close · M to mute">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉 · M 靜音</span>
+    <span class="btns"><button id="talkBtn" disabled>對話 (E)</button><button id="sleep" data-en="Sleep (next day)">睡覺（跳到隔天）</button></span>
+  </div>
+</div>
+</section>
+<aside class="side">
+  <header class="topbar">
+    <h1 data-en="Chat with Shane">與謝恩對話</h1>
+    <span class="ver">v20</span>
+    <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
+    <button id="langBtn">English</button>
+    <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="聲音設定"></button>
+    <button id="helpBtn" aria-label="Help">？</button>
+  </header>
+  <div id="soundPanel" class="panel soundpanel hidden" role="group" aria-label="Sound">
+    <label><span data-en="Music">音樂</span><input id="volMusic" type="range" min="0" max="100" step="5"></label>
+    <label><span data-en="Sound effects">音效</span><input id="volSfx" type="range" min="0" max="100" step="5"></label>
+    <label class="chk"><input id="muteAll" type="checkbox"> <span data-en="Mute all (M)">全部靜音（M）</span></label>
+    <div class="small" data-en="Original music made for this demo, not the game’s soundtrack.">配樂為本作原創，並非遊戲原聲帶。</div>
+  </div>
+  <nav class="tabs" role="tablist"><button role="tab" class="mobileonly" data-tab="why" aria-selected="false" data-en="Turn">本輪</button><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
+  <div class="panel tabbody">
+    <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
+    <section data-page="mood" hidden><div class="small" data-en="Calculated by code, not chosen by the AI. The dark line is the baseline.">由程式計算，不是 AI 自己決定。深色細線是平常的基準值。</div><div id="mood" class="mood"></div></section>
+    <section data-page="mem" hidden><div class="title"><span data-en="Shane’s memories">謝恩的記憶</span> <small id="memCount"></small></div><div id="memories"></div><div class="small" data-en="Saves stay in your browser; related memories are sent with chats. Delete any time.">存檔只在你的瀏覽器裡；相關記憶會隨對話送出。可以隨時刪除。</div><button id="resetSlot" data-en="Reset this save">重設此存檔</button></section>
+    <section data-page="demo" hidden><div class="small" data-en="No AI calls; same rules as real chats.">不呼叫 AI；規則與真實對話完全相同。</div><div class="demobtns"><button id="demoSkip" data-en="Skip a day (no interaction)">快轉一天（沒有互動）</button><button id="demoDay" data-en="Demo day (care + company)">示範一天（關心＋陪伴）</button><button id="demoWeek" data-en="Demo 7 days (care + company daily)">示範 7 天（每天關心＋陪伴）</button><button id="demoHurt" data-en="Demo: say something hurtful">示範：說了傷人的話</button><button id="demoRomance" data-en="Demo: cycle romance status (none → dating → engaged → married)">示範：切換戀愛狀態（無→交往中→訂婚→結婚）</button><button id="demoApology" data-en="Demo: apologize">示範：道歉</button></div></section>
+  </div>
+  <div class="panel whybox"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="why"></div></div>
+  <footer class="note"><span data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</span></footer>
+</aside>
+</div>
+
+<div id="fb" class="panel" aria-live="polite"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="fbText"></div></div>
+<script src="js/i18n.js"></script>
+<dialog id="intro" class="panel">
+  <h2 data-en="Welcome to Chat with Shane">歡迎來和謝恩聊天</h2>
+  <p data-en="This is a small town where you can chat with Shane by typing. He remembers what you say, his mood changes, and his Affection hearts slowly grow.">這是一個小鎮，你可以用打字和謝恩聊天。他會記得你說過的話、心情會改變，好感度愛心也會慢慢增加。</p>
+  <p data-en="How to play: 1) Walk up to Shane. 2) Press E to talk. 3) Type something kind, like a message to a friend.">玩法很簡單：①走到謝恩旁邊 ②按 E 開始對話 ③像跟朋友說話一樣打字（例如關心他）。</p>
+  <p data-en="The heart by his portrait is Affection, up to 10 hearts. It starts gray and changes color as you get closer. The Bond tab shows the same 10 hearts.">頭像旁的愛心是「好感度」，最多 10 顆，從灰色開始，越熟越有顏色。右邊「關係」分頁看到的也是同樣的 10 顆心。</p>
+  <p data-en="No need to understand the numbers; the AI talks and the code does the math. Just start chatting.">不用看懂數值：AI 負責說話，數值由程式計算。先聊聊看就好。</p>
+  <p class="small" data-en="Unofficial fan work; characters and game belong to their owner. AI replies may be wrong. Don’t enter personal data; chats are sent to Google Gemini.">非官方同人作品，角色與遊戲屬原作者所有。AI 生成內容可能不準確。請勿輸入個人資料；對話會傳送給 Google Gemini。</p>
+  <div class="btns"><button id="startGuide" data-en="Start tutorial">開始新手引導</button><button id="skipIntro" data-en="Just play">直接玩</button><button id="introLang">中文 / English</button></div>
+</dialog>
+<div id="guide" class="panel hidden" aria-live="polite">
+  <div id="guideText"></div>
+  <div class="btns"><button id="guideFill" class="hidden"></button><button id="guideNext"></button><button id="guideEnd"></button></div>
+</div>
+
+<script src="js/sfx.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/mood.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/relationship.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/world.js"></script>
+<script src="js/main.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/viewport.js"></script>
+</body>
+</html>
