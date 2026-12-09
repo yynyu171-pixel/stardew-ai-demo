@@ -618,10 +618,8 @@ body.kb .emote .etx { font-size: 11px; padding: 0 4px; }
 .q-skip { margin: 3px 0 0; padding: 1px 6px; font-size: 11px; }
 .q-list li.flash { animation: qFlash 1.1s ease-out; }
 @keyframes qFlash { 0%, 40% { background: rgba(255,214,90,.8); } 100% { background: transparent; } }
-/* 電腦版：對話中任務欄縮成一行，且不蓋在聊天視窗上 */
+/* 電腦版：對話中任務欄維持原樣（預覽內容不縮減），只是層級放在聊天視窗底下，不蓋住對話 */
 body.chatting .quests { z-index: 1; }
-body.chatting .quests .q-hint, body.chatting .quests .q-ex, body.chatting .quests .q-skip { display: none; }
-body.chatting .quests .q-list { max-height: 9vh; }
 @media (prefers-reduced-motion: reduce) { .quests.in, .q-list li.flash { animation: none; } }
 @media (max-width: 800px) and (min-height: 501px) {
   .quests { width: calc(100% - 150px); font-size: 12px; border-width: 3px; }
