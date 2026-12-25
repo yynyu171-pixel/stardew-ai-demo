@@ -701,3 +701,6 @@ body.chatting .quests { z-index: 1; }
 .npcrow { display: flex; align-items: center; margin: 0 0 8px; font-size: 14px; }
 .npcrow label { display: flex; align-items: center; gap: 6px; width: 100%; }
 .npcrow select { flex: 1; margin: 0; font-size: 14px; padding: 4px 6px; }
+
+/* 隨機句子按鈕：放在按鈕列最左邊 */
+#randomLine { margin-right: auto; }

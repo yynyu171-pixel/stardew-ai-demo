@@ -29,6 +29,7 @@
             <div id="status"></div>
             <input id="input" type="text" maxlength="200" placeholder="輸入訊息" data-en-ph="Type a message" autocomplete="off">
             <div class="btnrow">
+              <button id="randomLine" type="button" data-en="Random line">隨機句子</button>
               <button id="retry" class="hidden" data-en="Reconnect">重新連線</button>
               <button id="closeDialog" data-en="Close">關閉對話</button>
               <button id="send" data-en="Send">傳送</button>
@@ -56,7 +57,7 @@
 <aside class="side">
   <header class="topbar">
     <h1 data-en="Chat with {n}">與{n}對話</h1>
-    <span class="ver">v33</span>
+    <span class="ver">v35</span>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
     <button id="soundBtn" class="iconbtn" aria-expanded="false" aria-controls="soundPanel" aria-label="設定"></button>
@@ -110,6 +111,7 @@
 <script src="js/main.js"></script>
 <script src="js/quests.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/sentences.js"></script>
 <script src="js/viewport.js"></script>
 </body>
 </html>

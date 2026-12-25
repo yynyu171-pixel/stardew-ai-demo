@@ -274,5 +274,6 @@
   if (window.ResizeObserver) new ResizeObserver(updateHeight).observe(box);
   setInterval(poll, 400);
 
-  window.Quests = { open, emit, render };
+  // 目前要完成的任務 id（沒有或全部完成時為 null），給「隨機句子」按鈕用
+  window.Quests = { open, emit, render, currentId: () => { const c = current(); return c ? c.id : null; } };
 })();
