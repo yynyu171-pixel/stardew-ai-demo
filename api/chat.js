@@ -1,10 +1,10 @@
 // Vercel 後端函式：網址是 /api/chat
-// 負責把玩家的對話、目前情緒摘要、關係階段、相關記憶（或主動互動主題）送給 Gemini，
-// 並把「謝恩的回應」「AI 對玩家話語的標籤」「是否有值得記住的內容」傳回網頁。
+// 負責把玩家的對話、角色 id、目前情緒摘要、關係階段、相關記憶（或主動互動主題）送給 Gemini，
+// 並把「角色的回應」「AI 對玩家話語的標籤」「是否有值得記住的內容」傳回網頁。
 // 情緒、關係數值與記憶的保存、淘汰、檢索，全部由網頁端的程式決定，AI 不能修改。
 // API Key 只存在 Vercel 的環境變數，不會出現在網頁或 GitHub。
 
-const { buildSystemPrompt, cleanInitiative, INTENTS, MEMORY_TYPES, EMOTION_NAMES } = require('./_shane.js');
+const { buildSystemPrompt, cleanInitiative, isNpcId, INTENTS, MEMORY_TYPES, EMOTION_NAMES } = require('./_npcs.js');
 
 // ===== 設定值（模型名稱放在環境變數，不寫死）=====
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
@@ -70,13 +70,18 @@ module.exports = async (req, res) => {
     return res.status(500).json({ error: 'config' });
   }
 
+  // 只接受已知的角色 id，避免被塞入任意內容
+  const body = req.body || {};
+  if (!isNpcId(body.npc)) {
+    return res.status(400).json({ error: 'bad_request' });
+  }
+
   const ip = (req.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim();
   if (tooMany(ip)) {
     return res.status(429).json({ error: 'toofast' });
   }
 
   // ----- 檢查並整理玩家送來的對話 -----
-  const body = req.body || {};
   const raw = Array.isArray(body.messages) ? body.messages : [];
   let messages = raw
     .filter((m) => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'npc'))
@@ -84,11 +89,11 @@ module.exports = async (req, res) => {
     .filter((m) => m.text.length > 0)
     .slice(-MAX_MESSAGES);
 
-  // 主動互動：謝恩先開口，玩家還沒說話
+  // 主動互動：角色先開口，玩家還沒說話
   const initiative = cleanInitiative(body.initiative);
   const OPENING_USER_TURN = '（玩家走近了你。）';
 
-  // 對話必須從玩家的話開始：若開頭是謝恩的話（主動互動的開場白），補上一句玩家走近的描述
+  // 對話必須從玩家的話開始：若開頭是角色的話（主動互動的開場白），補上一句玩家走近的描述
   if (messages.length && messages[0].role === 'npc') {
     messages.unshift({ role: 'user', text: OPENING_USER_TURN });
   }
@@ -105,8 +110,7 @@ module.exports = async (req, res) => {
   }));
 
   const payload = {
-    systemInstruction: { parts: [{ text: buildSystemPrompt(body.moodSummary, body.memories, body.relationship, initiative) +
-      (body.lang === 'en' ? '\n\n[LANGUAGE OVERRIDE] This replaces the Chinese language rules above: write reply, memory.summary (under 20 words) and memory.keywords in natural English. Stay in character as Shane.' : '') }] },
+    systemInstruction: { parts: [{ text: buildSystemPrompt(body.npc, body.moodSummary, body.memories, body.relationship, initiative, body.lang) }] },
     contents,
     generationConfig: {
       temperature: 0.9,

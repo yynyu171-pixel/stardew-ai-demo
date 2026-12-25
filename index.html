@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>星谷小鎮：與謝恩對話（非官方同人作品）</title>
+<title>星谷小鎮：與角色對話（非官方同人作品）</title>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -36,7 +36,7 @@
           </div>
           <div class="portraitbox">
             <div class="frame"><div id="avatar"></div></div>
-            <div class="nameplate"><span id="mdot" class="aff" role="img"></span><span class="npcname" data-en="Shane">謝恩</span></div>
+            <div class="nameplate"><span id="mdot" class="aff" role="img"></span><span class="npcname" data-en="{n}">{n}</span></div>
             <div id="moodLabel"></div>
           </div>
         </div>
@@ -48,14 +48,14 @@
     <button type="button" data-key="ArrowRight" aria-label="Right"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M12 5 L20 17 H4 Z" fill="currentColor" transform="rotate(90 12 12)"/></svg></button>
   </div>
   <div class="helpbar">
-    <span data-en="WASD / arrows to move · E near Shane to talk · Esc to close · M to mute">WASD／方向鍵 移動 · 靠近謝恩按 E 對話 · Esc 關閉 · M 靜音</span>
+    <span data-en="WASD / arrows to move · E near someone to talk · Esc to close · M to mute">WASD／方向鍵 移動 · 靠近角色按 E 對話 · Esc 關閉 · M 靜音</span>
     <span class="btns"><button id="talkBtn" disabled>對話 (E)</button><button id="sleep" data-en="Sleep (next day)">睡覺（跳到隔天）</button></span>
   </div>
 </div>
 </section>
 <aside class="side">
   <header class="topbar">
-    <h1 data-en="Chat with Shane">與謝恩對話</h1>
+    <h1 data-en="Chat with {n}">與{n}對話</h1>
     <span class="ver">v33</span>
     <select id="slot" aria-label="Save slot"><option value="1" data-en="Save 1">存檔 1</option><option value="2" data-en="Save 2">存檔 2</option><option value="3" data-en="Save 3">存檔 3</option></select>
     <button id="langBtn">English</button>
@@ -72,11 +72,12 @@
     <div class="sp-sec" data-en="Text size">字體大小</div>
     <div class="seg" id="fsSeg" role="group" aria-label="Text size"><button type="button" data-fs="0.9" data-en="Small">小</button><button type="button" data-fs="1" data-en="Normal">中</button><button type="button" data-fs="1.15" data-en="Large">大</button><button type="button" data-fs="1.3" data-en="XL">特大</button></div>
   </div>
+  <div class="npcrow"><label><span data-en="Character">角色</span> <select id="npcPick" aria-label="Character"></select></label></div>
   <nav class="tabs" role="tablist"><button role="tab" class="mobileonly" data-tab="why" aria-selected="false" data-en="Turn">本輪</button><button role="tab" data-tab="rel" aria-selected="true" data-en="Bond">關係</button><button role="tab" data-tab="mood" aria-selected="false" data-en="Mood">情緒</button><button role="tab" data-tab="mem" aria-selected="false" data-en="Memory">記憶</button><button role="tab" data-tab="demo" aria-selected="false" data-en="Demo">示範</button></nav>
   <div class="panel tabbody">
     <section data-page="rel"><div class="small" data-en="Calculated by code, separate from in-game hearts">由程式計算，獨立於原版好感度</div><div id="rel"></div></section>
     <section data-page="mood" hidden><div class="small" data-en="Calculated by code, not chosen by the AI. The dark line is the baseline.">由程式計算，不是 AI 自己決定。深色細線是平常的基準值。</div><div id="mood" class="mood"></div></section>
-    <section data-page="mem" hidden><div class="title"><span data-en="Shane’s memories">謝恩的記憶</span> <small id="memCount"></small></div><div id="memories"></div><div class="small" data-en="Saves stay in your browser; related memories are sent with chats. Delete any time.">存檔只在你的瀏覽器裡；相關記憶會隨對話送出。可以隨時刪除。</div><button id="resetSlot" data-en="Reset this save">重設此存檔</button></section>
+    <section data-page="mem" hidden><div class="title"><span data-en="{n}’s memories">{n}的記憶</span> <small id="memCount"></small></div><div id="memories"></div><div class="small" data-en="Saves stay in your browser; related memories are sent with chats. Delete any time.">存檔只在你的瀏覽器裡；相關記憶會隨對話送出。可以隨時刪除。</div><button id="resetSlot" data-en="Reset this save">重設此存檔</button></section>
     <section data-page="demo" hidden><div class="small" data-en="No AI calls; same rules as real chats.">不呼叫 AI；規則與真實對話完全相同。</div><div class="demobtns"><button id="demoSkip" data-en="Skip a day (no interaction)">快轉一天（沒有互動）</button><button id="demoDay" data-en="Demo day (care + company)">示範一天（關心＋陪伴）</button><button id="demoWeek" data-en="Demo 7 days (care + company daily)">示範 7 天（每天關心＋陪伴）</button><button id="demoHurt" data-en="Demo: say something hurtful">示範：說了傷人的話</button><button id="demoRomance" data-en="Demo: cycle romance status (none → dating → engaged → married)">示範：切換戀愛狀態（無→交往中→訂婚→結婚）</button><button id="demoApology" data-en="Demo: apologize">示範：道歉</button></div></section>
   </div>
   <div class="panel whybox"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="why"></div></div>
@@ -87,8 +88,8 @@
 <div id="fb" class="panel" aria-live="polite"><div class="title" data-en="What happened this turn">這一輪發生了什麼</div><div id="fbText"></div></div>
 <script src="js/i18n.js"></script>
 <dialog id="intro" class="panel">
-  <h2 data-en="Welcome to Chat with Shane">歡迎來和謝恩聊天</h2>
-  <p data-en="Walk up to Shane, press E, and type like you’re chatting with a friend. He remembers what you say.">走到謝恩旁邊，按 E，像跟朋友聊天一樣打字。他會記得你說的話。</p>
+  <h2 data-en="Welcome to Star Valley Chat">歡迎來星谷小鎮聊天</h2>
+  <p data-en="Walk up to someone you’d like to talk to, press E, and type like you’re chatting with a friend. They remember what you say.">走到想聊天的角色旁邊，按 E，像跟朋友聊天一樣打字。對方會記得你說的話。</p>
   <p class="small" data-en="Unofficial fan work. AI replies may be wrong. Chats are sent to Google Gemini; don’t enter personal data.">非官方同人作品。AI 內容可能不準確。對話會傳給 Google Gemini，請勿輸入個人資料。</p>
   <div class="btns"><button id="startGuide" data-en="Start tutorial">開始新手引導</button><button id="skipIntro" data-en="Just play">直接玩</button><button id="introLang">中文 / English</button></div>
 </dialog>
@@ -99,9 +100,11 @@
 
 <script src="js/sfx.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/npcs.js"></script>
 <script src="js/mood.js"></script>
 <script src="js/memory.js"></script>
 <script src="js/relationship.js"></script>
+<script src="js/state.js"></script>
 <script src="js/avatar.js"></script>
 <script src="js/world.js"></script>
 <script src="js/main.js"></script>

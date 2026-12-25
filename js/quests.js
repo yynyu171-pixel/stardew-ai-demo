@@ -9,30 +9,30 @@
 
   // check：靠目前存檔狀態判斷（讀檔時會自動打勾）；tab：點分頁；global：不分存檔；其餘由事件觸發
   const QUESTS = [
-    { id: 'near', guide: true, cat: 'chat', hl: ['#world'], check: () => World.nearShane() || dialogOpen,
-      zh: '走到謝恩旁邊', en: 'Walk up to Shane',
+    { id: 'near', guide: true, cat: 'chat', hl: ['#world'], check: () => World.nearestNpc() !== null || dialogOpen,
+      zh: '走到角色旁邊', en: 'Walk up to someone',
       hz: () => '用 WASD／方向鍵移動；手機請按畫面上的方向鈕。', he: () => 'Move with WASD or the arrow keys; on a phone, use the on-screen buttons.' },
     { id: 'talk', guide: true, cat: 'chat', hl: ['#talkBtn'],
-      zh: '和謝恩說句話', en: 'Say something to Shane',
+      zh: '和角色說句話', en: 'Say something to them',
       hz: () => '靠近後按 E（或「對話」鈕），輸入文字再傳送。', he: () => 'Press E (or Talk) when close, type, then Send.',
-      xz: '嗨謝恩，今天過得怎麼樣？', xe: 'Hi Shane, how was your day?' },
+      xz: '嗨，今天過得怎麼樣？', xe: 'Hi, how was your day?' },
     { id: 'care', guide: true, cat: 'mood', hl: ['#input'],
-      zh: '關心他一下', en: 'Show him you care',
-      hz: () => '說句關心他的話，再看頭像旁的愛心。', he: () => 'Say something caring, then watch the heart by his portrait.',
+      zh: '關心對方一下', en: 'Show them you care',
+      hz: () => '說句關心對方的話，再看頭像旁的愛心。', he: () => 'Say something caring, then watch the heart by their portrait.',
       xz: '你今天看起來很累，還好嗎？', xe: 'You look tired today. Are you okay?' },
     { id: 'mood', guide: true, cat: 'mood', tab: 'mood', hl: ['[data-tab="mood"]'],
-      zh: '看看他的心情', en: 'Check his mood',
-      hz: () => '點「情緒」分頁，看你剛剛的話讓他心情怎麼變。', he: () => 'Open the Mood tab to see how your words changed his mood.' },
+      zh: '看看對方的心情', en: 'Check their mood',
+      hz: () => '點「情緒」分頁，看你剛剛的話讓對方心情怎麼變。', he: () => 'Open the Mood tab to see how your words changed their mood.' },
     { id: 'mem', cat: 'mem', hl: ['#input'],
-      zh: '讓他記住一件事', en: 'Let him remember something',
-      hz: () => '告訴他你的一件事或煩惱。閒聊不會被記住。', he: () => 'Tell him something about you or a worry. Small talk isn’t kept.',
+      zh: '讓對方記住一件事', en: 'Let them remember something',
+      hz: () => '告訴對方你的一件事或煩惱。閒聊不會被記住。', he: () => 'Tell them something about you or a worry. Small talk isn’t kept.',
       xz: '我最近學校專題壓力很大', xe: 'My school project is stressing me out lately.' },
     { id: 'memtab', guide: true, cat: 'mem', tab: 'mem', hl: ['[data-tab="mem"]'],
-      zh: '看他記住了什麼', en: 'See what he remembers',
+      zh: '看對方記住了什麼', en: 'See what they remember',
       hz: () => '點「記憶」分頁。不想留的記憶可以刪除。', he: () => 'Open the Memory tab. You can delete any memory you don’t want kept.' },
     { id: 'recall', cat: 'mem', hl: ['#input'],
-      zh: '問他還記不記得', en: 'Ask if he remembers',
-      hz: () => '再開啟對話，問他還記不記得。他只會根據真的存在的記憶回答。', he: () => 'Open the chat again and ask if he remembers. He only answers from memories that really exist.',
+      zh: '問對方還記不記得', en: 'Ask if they remember',
+      hz: () => '再開啟對話，問對方還記不記得。對方只會根據真的存在的記憶回答。', he: () => 'Open the chat again and ask if they remember. They only answer from memories that really exist.',
       xz: '你還記得我之前說的事嗎？', xe: 'Do you remember what I told you earlier?' },
     { id: 'joke', cat: 'mood', hl: ['#input'],
       zh: '開個小玩笑', en: 'Crack a small joke',
@@ -40,42 +40,42 @@
       xz: '我剛剛被自己的影子嚇到，結果它比我先到家。', xe: 'I got scared by my own shadow, and it still beat me home.' },
     { id: 'heart', guide: true, cat: 'bond', hl: ['#mdot', '[data-tab="rel"]'], check: () => affectionHearts() >= 2,
       zh: '讓愛心變黃', en: 'Turn the heart yellow',
-      hz: () => '多關心、陪伴他，好感度到 2 顆，愛心就從灰色變黃。', he: () => 'Keep caring. At 2 hearts of Affection, the heart turns from gray to yellow.' },
+      hz: () => '多關心、陪伴對方，好感度到 2 顆，愛心就從灰色變黃。', he: () => 'Keep caring. At 2 hearts of Affection, the heart turns from gray to yellow.' },
     { id: 'sleep', guide: true, cat: 'bond', hl: ['#sleep'],
       zh: '睡一覺，隔天再聊', en: 'Sleep, then chat again tomorrow',
-      hz: () => st.slept ? '新的一天了！再去找謝恩說句話。' : '按「睡覺」跳到隔天，然後再找他聊。',
-      he: () => st.slept ? 'A new day! Go talk to Shane again.' : 'Press Sleep to skip to tomorrow, then talk to him again.' },
+      hz: () => st.slept ? '新的一天了！再去找角色說句話。' : '按「睡覺」跳到隔天，然後再找對方聊。',
+      he: () => st.slept ? 'A new day! Go talk to them again.' : 'Press Sleep to skip to tomorrow, then talk to them again.' },
     { id: 'hurt', cat: 'mood', hl: ['[data-tab="demo"]', '#demoHurt'],
-      zh: '看他被傷到的反應', en: 'See how he reacts to hurt',
+      zh: '看對方被傷到的反應', en: 'See how they react to hurt',
       hz: () => '不用真的說重話：到「示範」分頁按「說了傷人的話」，看情緒變化與不滿升高。', he: () => 'No need to be mean for real: open the Demo tab and press “say something hurtful” to see mood and resentment change.' },
     { id: 'apology', cat: 'bond', hl: ['[data-tab="demo"]', '#demoApology', '#input'],
-      zh: '向他道歉', en: 'Apologize to him',
+      zh: '向對方道歉', en: 'Apologize to them',
       hz: () => '真心道歉（對話或示範分頁都可以）。道歉只會減少不滿，不會立刻被原諒，也不會直接增加信任。', he: () => 'Apologize sincerely (in chat or from the Demo tab). It lowers resentment but isn’t forgiven instantly and doesn’t add trust by itself.',
       xz: '對不起，剛剛我不該那樣說你。', xe: 'I’m sorry. I shouldn’t have said that to you.' },
     { id: 'reconcile', cat: 'bond', hl: ['[data-tab="demo"]', '#demoDay'], check: () => R.milestones && R.milestones.reconcile !== undefined,
-      zh: '和他和解', en: 'Make up with him',
+      zh: '和對方和解', en: 'Make up with them',
       hz: () => '吵架後連續幾天關心與陪伴（可用「示範一天」），不滿降到夠低就會出現「和解」共同回憶。', he: () => 'After a fight, keep caring for a few days (try “Demo day”). Once resentment is low enough, a “reconciled” shared moment appears.' },
     { id: 'stage', cat: 'bond', hl: ['[data-tab="rel"]', '[data-tab="demo"]'], check: () => R.stage >= 1,
-      zh: '和他成為「認識」的朋友', en: 'Become “Acquaintance” with him',
+      zh: '和角色成為「認識」的朋友', en: 'Become “Acquaintance” with someone',
       hz: () => '連續幾天都聊聊，關係會一階一階往上升（一天最多升一階）。想快一點可用「示範」分頁。', he: () => 'Chat over a few days; the bond rises one level at a time (max one per day). The Demo tab can speed this up.' },
     { id: 'initiative', cat: 'bond', hl: ['#talkBtn', '[data-tab="demo"]', '#demoSkip'],
-      zh: '讓謝恩主動開口', en: 'Let Shane speak first',
-      hz: () => '關係到「認識」後，好幾天沒互動（可用「快轉一天」），他頭上會出現「！」，走近按 E 他才會開口。', he: () => 'At “Acquaintance” or higher, skip a few days without talking (use “Skip a day”). A “!” appears over him; press E to hear him out.' },
+      zh: '讓角色主動開口', en: 'Let someone speak first',
+      hz: () => '關係到「認識」後，好幾天沒互動（可用「快轉一天」），對方頭上會出現「！」，走近按 E 就能聽對方開口。', he: () => 'At “Acquaintance” or higher, skip a few days without talking (use “Skip a day”). A “!” appears over them; press E to hear them out.' },
     { id: 'delmem', cat: 'mem', hl: ['[data-tab="mem"]'],
       zh: '刪掉一則記憶', en: 'Delete a memory',
-      hz: () => '到「記憶」分頁刪掉一則。你可以決定謝恩記得什麼。', he: () => 'Open the Memory tab and delete one. You decide what Shane remembers.' },
+      hz: () => '到「記憶」分頁刪掉一則。你可以決定角色記得什麼。', he: () => 'Open the Memory tab and delete one. You decide what they remember.' },
     { id: 'romance', global: true, cat: 'bond', hl: ['[data-tab="demo"]', '#demoRomance'],
       zh: '切換戀愛狀態', en: 'Cycle romance status',
       hz: () => '到「示範」分頁按「切換戀愛狀態」，看頭像旁愛心變成洋紅、紅色。只影響顏色，不影響數值。', he: () => 'In the Demo tab press “cycle romance status” to turn the heart magenta, then red. Color only; no values change.' },
     { id: 'lang', global: true, cat: 'ui', hl: ['#langBtn'],
       zh: '切換成英文', en: 'Switch the language',
-      hz: () => '按右上角的語言鈕，介面、說明與謝恩的台詞都會切換。', he: () => 'Press the language button at the top right to switch the UI and Shane’s lines.' },
+      hz: () => '按右上角的語言鈕，介面、說明與角色的台詞都會切換。', he: () => 'Press the language button at the top right to switch the UI and the characters’ lines.' },
     { id: 'sound', global: true, cat: 'ui', hl: ['#soundBtn'],
       zh: '調整設定', en: 'Open the settings',
       hz: () => '點右上角的齒輪圖示，可以調音樂、音效、全部靜音（M），也能改字體大小。', he: () => 'Click the gear icon at the top right to adjust music, effects, mute (M), or change the text size.' },
     { id: 'slot', global: true, cat: 'ui', hl: ['#slot'],
       zh: '換一個存檔欄位', en: 'Switch to another save slot',
-      hz: () => '每個存檔的情緒、關係與記憶互相獨立，可以試試不同的相處方式。', he: () => 'Each save has its own mood, bond and memories, so you can try different ways of treating him.' }
+      hz: () => '每個存檔的情緒、關係與記憶互相獨立，可以試試不同的相處方式。', he: () => 'Each save has its own mood, bond and memories, so you can try different ways of treating them.' }
   ];
 
   const guideDone = () => { try { return localStorage.getItem('shane_guide_done') === '1'; } catch (e) { return false; } };
@@ -111,7 +111,7 @@
     if (!silent) {
       const all = list().every((x) => isDone(x.id));
       showToast(L('任務完成：', 'Quest complete: ') + L(q.zh, q.en), 'star', { sound: 'stageUp' });
-      if (all) setTimeout(() => showToast(L('全部任務完成！你已經體驗過所有功能，接下來自由和謝恩相處吧。', 'All quests done! You’ve tried every feature. Enjoy your time with Shane.'), 'heart', { sound: 'stageUp', hold: 6000 }), 500);
+      if (all) setTimeout(() => showToast(L('全部任務完成！你已經體驗過所有功能，接下來自由和角色相處吧。', 'All quests done! You’ve tried every feature. Enjoy your time with them.'), 'heart', { sound: 'stageUp', hold: 6000 }), 500);
     }
     render(id);
   }
@@ -176,7 +176,7 @@
     });
     if (!cur) {
       const done = document.createElement('li'); done.className = 'cur alldone-msg';
-      done.textContent = L('全部完成！繼續和謝恩相處吧。', 'All done! Keep spending time with Shane.');
+      done.textContent = L('全部完成！繼續和角色相處吧。', 'All done! Keep spending time with them.');
       ul.innerHTML = ''; if (open) ul.appendChild(done);
     }
     box.appendChild(ul);

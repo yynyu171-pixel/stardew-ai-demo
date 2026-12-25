@@ -1,6 +1,6 @@
 // =====================================================
 // 小鎮場景：用程式畫出的原創像素場景（非原作素材）
-// WASD／方向鍵移動，靠近謝恩可觸發對話
+// WASD／方向鍵移動，靠近任一位角色可觸發對話（角色站位見 npcs.js）
 // =====================================================
 const World = (function () {
   const W = 384, H = 256;
@@ -33,7 +33,8 @@ const World = (function () {
   ];
   TREES.forEach(([x, y]) => BLOCKS.push([x - 4, y, 8, 6]));
 
-  const SHANE = { x: 244, y: 166 };
+  // 角色的站位與外觀來自 NPC_LIST（js/npcs.js）
+  function focusPos() { return NPC_BY_ID[activeNpc || 'Shane'].home; }
   const player = { x: 150, y: 170, face: 'right', moving: false, t: 0 };
   const chicks = [];
   for (let i = 0; i < 3; i++) {
@@ -150,15 +151,29 @@ const World = (function () {
     ctx.fillStyle = pal.shirt; ctx.fillRect(x - 5, y - 12, 10, 8);
     ctx.fillStyle = pal.skin;  ctx.fillRect(x - 4, y - 19, 8, 8);
     ctx.fillStyle = pal.hat;   ctx.fillRect(x - 5, y - 22, 10, 4);
-    ctx.fillStyle = pal.brim;  ctx.fillRect(x - 6, y - 19, 12, 1);
+    if (pal.style === 'hat') { ctx.fillStyle = pal.brim; ctx.fillRect(x - 6, y - 19, 12, 1); }
+    else {
+      ctx.fillStyle = pal.hair;
+      if (pal.style === 'bob') { ctx.fillRect(x - 5, y - 19, 1, 7); ctx.fillRect(x + 4, y - 19, 1, 7); }
+      if (pal.style === 'bun') ctx.fillRect(x - 2, y - 24, 4, 2);
+      if (pal.style === 'ponytail') ctx.fillRect(x + 4, y - 19, 2, 7);
+    }
     ctx.fillStyle = '#2b1d12';
     if (face === 'down') { ctx.fillRect(x - 3, y - 16, 1, 2); ctx.fillRect(x + 2, y - 16, 1, 2); }
     else if (face === 'left') { ctx.fillRect(x - 3, y - 16, 1, 2); }
     else if (face === 'right') { ctx.fillRect(x + 2, y - 16, 1, 2); }
     else { ctx.fillStyle = pal.hair; ctx.fillRect(x - 4, y - 18, 8, 6); }
   }
-  const PLAYER_PAL = { hat: '#e6c15a', brim: '#c79d3a', skin: '#f2c7a0', shirt: '#c9573f', pants: '#4a5fa8', hair: '#6b4a2a' };
-  const SHANE_PAL = { hat: '#d9783a', brim: '#b45f2a', skin: '#f2c7a0', shirt: '#3f8f8a', pants: '#3b4a6b', hair: '#5a3a22' };
+  const PLAYER_PAL = { style: 'hat', hat: '#e6c15a', brim: '#c79d3a', skin: '#f2c7a0', shirt: '#c9573f', pants: '#4a5fa8', hair: '#6b4a2a' };
+  // 把角色外觀換成人物繪製用的顏色（非帽子款的頭髮畫在帽子的位置）
+  function npcPal(look) {
+    return {
+      style: look.style,
+      hat: look.style === 'hat' ? look.hat : look.hair,
+      brim: look.brim || look.hair,
+      skin: look.skin, shirt: look.shirt, pants: look.pants, hair: look.hair
+    };
+  }
 
   function drawChick(c) {
     const x = Math.round(c.x), y = Math.round(c.y - (c.hop > 0 ? Math.abs(Math.sin(c.hop * 14)) * 3 : 0));
@@ -179,14 +194,22 @@ const World = (function () {
     for (const [bx, by, bw, bh] of BLOCKS) {
       if (rx < bx + bw && rx + rw > bx && ry < by + bh && ry + rh > by) return true;
     }
-    // 謝恩本人
-    if (Math.abs(px - SHANE.x) < 9 && Math.abs(py - SHANE.y) < 6) return true;
+    // 所有角色本人
+    for (const d of NPC_LIST) {
+      if (Math.abs(px - d.home.x) < 9 && Math.abs(py - d.home.y) < 6) return true;
+    }
     return false;
   }
 
-  function nearShane() {
-    const dx = player.x - SHANE.x, dy = player.y - SHANE.y;
-    return Math.sqrt(dx * dx + dy * dy) < 34;
+  // 離玩家最近、在對話距離內的角色 id（沒有就是 null）
+  function nearestNpc() {
+    let best = null, bestDist = 34;
+    NPC_LIST.forEach((d) => {
+      const dx = player.x - d.home.x, dy = player.y - d.home.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < bestDist) { bestDist = dist; best = d.id; }
+    });
+    return best;
   }
 
   let clock = 0;
@@ -280,9 +303,11 @@ const World = (function () {
     TREES.forEach(([x, y], i) => items.push({ y: y + 6, fn: () => drawTree(x, y, i) }));
     dust.forEach((d) => items.push({ y: d.y - 20, fn: () => drawDust(d) }));
     chicks.forEach((c) => items.push({ y: c.y, fn: () => drawChick(c) }));
-    const shaneFace = player.x < SHANE.x ? 'left' : 'right';
-    const shaneBob = Math.sin(clock * 3) > 0.6 ? 1 : 0;
-    items.push({ y: SHANE.y, fn: () => drawPerson(SHANE.x, SHANE.y, SHANE_PAL, shaneFace, false, shaneBob) });
+    NPC_LIST.forEach((d, i) => {
+      const face = player.x < d.home.x ? 'left' : 'right';
+      const bob = Math.sin(clock * 3 + i * 1.3) > 0.6 ? 1 : 0;
+      items.push({ y: d.home.y, fn: () => drawPerson(d.home.x, d.home.y, npcPal(d.look), face, false, bob) });
+    });
     const walkFrame = player.moving && Math.floor(player.t * 7) % 2 === 0;
     items.push({ y: player.y, fn: () => drawPerson(player.x, player.y, PLAYER_PAL, player.face, walkFrame, 0) });
     items.sort((a, b) => a.y - b.y).forEach((it) => it.fn());
@@ -292,28 +317,30 @@ const World = (function () {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.translate(ox, oy);
 
-    // 謝恩思考中：頭上冒出思考泡泡，三個點輪流跳
+    // 角色思考中：頭上冒出思考泡泡，三個點輪流跳
     if (thinking) { drawThinking(); drawEmotes(); return; }
 
-    // 提示泡泡：謝恩有話想說時顯示「！」；靠近時顯示「E」（可以按 E 對話）
-    if (!dialogOpen && (alertOn || nearShane())) {
-      const label = alertOn ? (nearShane() ? 'E!' : '!') : 'E';
+    // 提示泡泡：角色有話想說時顯示「！」；靠近時顯示「E」（可以按 E 對話）
+    const near = nearestNpc();
+    NPC_LIST.forEach((d) => {
+      const alert = !!pendingOf(d.id);
+      const isNear = near === d.id;
+      if (dialogOpen || (!alert && !isNear)) return;
+      const label = alert ? (isNear ? 'E!' : '!') : 'E';
       const w = label.length > 1 ? 24 : 16;
-      const jump = REDUCED ? 0 : alertOn ? Math.round(Math.abs(Math.sin(clock * 5)) * 3) : Math.round(Math.sin(clock * 3));
-      const bx = Math.round(SHANE.x - w / 2), by = SHANE.y - 42 - jump;
+      const jump = REDUCED ? 0 : alert ? Math.round(Math.abs(Math.sin(clock * 5)) * 3) : Math.round(Math.sin(clock * 3));
+      const bx = Math.round(d.home.x - w / 2), by = d.home.y - 42 - jump;
       ctx.fillStyle = '#8b5a2b'; ctx.fillRect(bx - 1, by - 1, w + 2, 16);
-      ctx.fillStyle = alertOn ? '#ffe27a' : '#fff6d8'; ctx.fillRect(bx, by, w, 14);
-      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(SHANE.x - 2, by + 14, 4, 3);
+      ctx.fillStyle = alert ? '#ffe27a' : '#fff6d8'; ctx.fillRect(bx, by, w, 14);
+      ctx.fillStyle = '#8b5a2b'; ctx.fillRect(d.home.x - 2, by + 14, 4, 3);
       ctx.fillStyle = '#5b3a1a';
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, SHANE.x, by + 8);
-    }
+      ctx.fillText(label, d.home.x, by + 8);
+    });
     drawEmotes();
   }
 
-  let alertOn = false;
-  function setAlert(v) { alertOn = !!v; }
 
   // =====================================================
   // 動畫效果：腳步塵土、天色、季節粒子、表情符號、思考泡泡
@@ -422,7 +449,7 @@ const World = (function () {
     }
   }
 
-  // ----- 謝恩頭上的表情：愛心、心碎、音符、汗滴、星星 -----
+  // ----- 目前在聊天的角色頭上的表情：愛心、心碎、音符、汗滴、星星 -----
   const HEART_PX = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
   const BROKEN_PX = ['.##.##.', '###.###', '##.####', '.##.##.', '..#.#..', '...#...'];
   const NOTE_PX = ['..###', '..#.#', '..#.#', '###.#', '###..'];
@@ -449,24 +476,24 @@ const World = (function () {
       const a = k < 0.15 ? k / 0.15 : k > 0.75 ? (1 - k) / 0.25 : 1;
       ctx.globalAlpha = Math.max(0, a);
       const rise = REDUCED ? 6 : k * 18;
-      const x = Math.round(SHANE.x + e.dx - 3 + (REDUCED ? 0 : Math.sin(e.t * 5) * 2));
-      const y = Math.round(SHANE.y - 52 - rise);
+      const x = Math.round(focusPos().x + e.dx - 3 + (REDUCED ? 0 : Math.sin(e.t * 5) * 2));
+      const y = Math.round(focusPos().y - 52 - rise);
       if (e.kind === 'heart') px(HEART_PX, x, y, '#e0457b', '#5b2a1a');
-      if (e.kind === 'broken') px(BROKEN_PX, x + (k < 0.4 && !REDUCED ? Math.round(Math.sin(e.t * 40)) : 0), Math.round(SHANE.y - 56), '#8a5ab0', '#2e1a3a');
+      if (e.kind === 'broken') px(BROKEN_PX, x + (k < 0.4 && !REDUCED ? Math.round(Math.sin(e.t * 40)) : 0), Math.round(focusPos().y - 56), '#8a5ab0', '#2e1a3a');
       if (e.kind === 'note') px(NOTE_PX, x, y, '#4f8fc4', '#1e3a5a');
-      if (e.kind === 'drop') px(DROP_PX, x, Math.round(SHANE.y - 54 + k * 6), '#6cb4e8', '#1e3a5a');
+      if (e.kind === 'drop') px(DROP_PX, x, Math.round(focusPos().y - 54 + k * 6), '#6cb4e8', '#1e3a5a');
       if (e.kind === 'star') px(STAR_PX, x, y, '#f4c430', '#8b5a2b');
       ctx.globalAlpha = 1;
     });
   }
   function drawThinking() {
-    const bx = SHANE.x - 14, by = SHANE.y - 46 + (REDUCED ? 0 : Math.round(Math.sin(clock * 2)));
+    const bx = focusPos().x - 14, by = focusPos().y - 46 + (REDUCED ? 0 : Math.round(Math.sin(clock * 2)));
     ctx.fillStyle = '#8b5a2b';
     ctx.fillRect(bx - 1, by - 1, 30, 14);
-    ctx.fillRect(SHANE.x - 5, by + 14, 4, 3); ctx.fillRect(SHANE.x - 2, by + 18, 2, 2);
+    ctx.fillRect(focusPos().x - 5, by + 14, 4, 3); ctx.fillRect(focusPos().x - 2, by + 18, 2, 2);
     ctx.fillStyle = '#fff6d8';
     ctx.fillRect(bx, by, 28, 12);
-    ctx.fillRect(SHANE.x - 4, by + 15, 2, 1);
+    ctx.fillRect(focusPos().x - 4, by + 15, 2, 1);
     for (let i = 0; i < 3; i++) {
       const on = Math.floor(clock * 4) % 4 === i;
       ctx.fillStyle = on ? '#5b3a1a' : '#c9a26a';
@@ -478,7 +505,7 @@ const World = (function () {
   function setThinking(v) { thinking = !!v; }
 
   return {
-    update, draw, nearShane, setAlert, setEnv, setThinking, emote,
+    update, draw, nearestNpc, setEnv, setThinking, emote,
     set onStep(fn) { onStep = fn; }, set onPeep(fn) { onPeep = fn; }
   };
 })();

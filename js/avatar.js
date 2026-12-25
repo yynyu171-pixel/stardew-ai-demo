@@ -1,14 +1,28 @@
 // =====================================================
-// 原創像素頭像（非原作素材），依情緒切換表情
+// 原創像素頭像（非原作素材），依角色外觀與情緒切換表情
 //   [x, y, 寬, 高, 顏色]
 // =====================================================
 const FACE_C = { eye: '#3b2a1a', brow: '#5a3a22', mouth: '#8a3b2b', blush: '#e58a8a', tear: '#4f8fd6' };
-const BASE_SHAPES = [
-  [3, 1, 10, 3, '#d9783a'], [2, 3, 12, 1, '#b45f2a'],
-  [3, 4, 1, 3, '#5a3a22'], [12, 4, 1, 3, '#5a3a22'],
-  [4, 4, 8, 8, '#f2c7a0'],
-  [3, 12, 10, 1, '#6cc3bd'], [3, 13, 10, 3, '#3f8f8a']
-];
+// 頭部與衣服的形狀依角色外觀而定（look.style），臉與表情共用
+let portraitLook = null;
+function setPortraitLook(look) { portraitLook = look; }
+function portraitShapes(l) {
+  const hair = l.hair, skin = l.skin;
+  let head;
+  switch (l.style) {
+    case 'short':    head = [[3,1,10,3,hair],[3,4,1,3,hair],[12,4,1,3,hair]]; break;
+    case 'bob':      head = [[3,1,10,3,hair],[2,3,1,8,hair],[13,3,1,8,hair],[3,4,1,3,hair],[12,4,1,3,hair]]; break;
+    case 'bun':      head = [[5,0,6,2,hair],[3,2,10,2,hair],[3,4,1,3,hair],[12,4,1,3,hair]]; break;
+    case 'ponytail': head = [[3,1,10,3,hair],[3,4,1,3,hair],[12,4,1,3,hair],[13,3,2,7,hair]]; break;
+    default:         head = [[3,1,10,3,l.hat],[2,3,12,1,l.brim],[3,4,1,3,hair],[12,4,1,3,hair]];   // hat（謝恩）
+  }
+  return head.concat([
+    [4, 4, 8, 8, skin],
+    [3, 12, 10, 1, l.shirtHi || '#6cc3bd'],
+    [3, 13, 10, 3, l.shirt]
+  ]);
+}
+
 const EXPR = {
   neutral:      [[5,7,1,2,'eye'],[10,7,1,2,'eye'],[5,6,2,1,'brow'],[9,6,2,1,'brow'],[7,10,2,1,'mouth']],
   thinking:     [[5,6,1,1,'eye'],[10,6,1,1,'eye'],[5,5,2,1,'brow'],[9,5,2,1,'brow'],[7,10,1,1,'mouth']],
@@ -28,6 +42,7 @@ const EXPR_LABEL = {
 let lastExpr = null;
 function drawAvatar(expr) {
   const feats = EXPR[expr] || EXPR.neutral;
+  const shapes = portraitShapes(portraitLook || NPC_BY_ID.Shane.look);
   const el = document.getElementById('avatar');
   if (lastExpr && lastExpr !== expr && expr !== 'thinking' && lastExpr !== 'thinking') {   // 表情改變時臉會彈一下
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
@@ -36,7 +51,7 @@ function drawAvatar(expr) {
   const rect = ([x, y, w, h, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${FACE_C[c] || c}"/>`;
   document.getElementById('avatar').innerHTML =
     `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">` +
-    BASE_SHAPES.map(rect).join('') + feats.map(rect).join('') + `</svg>`;
+    shapes.map(rect).join('') + feats.map(rect).join('') + `</svg>`;
 }
 
 function currentExpression() {
@@ -46,7 +61,7 @@ function currentExpression() {
 
 
 // =====================================================
-// 情緒表演：謝恩回話後，頭像做一個小動畫，並在頭像上冒出小圖示與短文字
+// 情緒表演：角色回話後，頭像做一個小動畫，並在頭像上冒出小圖示與短文字
 // =====================================================
 const EMOTES = {
   happy:        { zh: '開心！', en: 'Yay!',   icon: 'star',   anim: 'em-hop' },

@@ -9,34 +9,34 @@ const SLOT_KEY = 'shane_current_slot';
 const START_MINUTES = 6 * 60;       // 每天早上 6:00 開始
 const END_MINUTES = 24 * 60;        // 午夜自動睡覺
 const REAL_SECONDS_PER_TICK = 7;    // 現實 7 秒 = 遊戲內 10 分鐘（像原作一樣）
+const MAX_INITIATIVE_PER_DAY = 3;   // 所有角色加起來，一天最多幾位會主動開口（與 Mod 相同）
 
 // 介面文字（與 Mod 共用同樣的句子）
 const TEXT_ZH = {
-  thinking: '謝恩正在思考……',
+  thinking: '{n}正在思考……',
   failed: '目前無法取得回應',
   timeout: '回應逾時，請重新連線。',
   quota: 'AI 額度可能暫時用完了，請稍後再試。',
   toofast: '傳送太頻繁了，請稍等一下再試。',
   config: '伺服器設定有問題，請通知開發者。',
   limit: '本次對話已達上限，請關閉對話後重新開啟。',
-  opening: '（謝恩抬頭看了你一眼。）',
-  openingInitiative: '（謝恩似乎有話想對你說。）'
+  opening: '（{n}抬頭看了你一眼。）',
+  openingInitiative: '（{n}似乎有話想對你說。）'
 };
 
 const TEXT_EN = {
-  thinking: 'Shane is thinking…', failed: 'Couldn’t get a reply', timeout: 'The reply timed out. Please reconnect.',
+  thinking: '{n} is thinking…', failed: 'Couldn’t get a reply', timeout: 'The reply timed out. Please reconnect.',
   quota: 'The AI quota may be used up. Try again later.', toofast: 'Too many messages. Wait a moment.',
   config: 'Server setup problem. Please tell the developer.', limit: 'Chat limit reached. Close and reopen the chat.',
-  opening: '(Shane glances up at you.)', openingInitiative: '(Shane seems to have something to say.)'
+  opening: '({n} glances up at you.)', openingInitiative: '({n} seems to have something to say.)'
 };
-const TEXT = new Proxy({}, { get: (_, k) => (LANG === 'en' ? TEXT_EN : TEXT_ZH)[k] });
-let whyFn = () => L('尚未互動。走到謝恩旁邊，按 E 開始對話。', 'Nothing yet. Walk up to Shane and press E.');
+const TEXT = new Proxy({}, { get: (_, k) => fillName((LANG === 'en' ? TEXT_EN : TEXT_ZH)[k] || '') });
+let whyFn = () => L('尚未互動。走到一位角色旁邊，按 E 開始對話。', 'Nothing yet. Walk up to someone and press E.');
 // 換成新的內容時播放入場動畫；切換語言等重新整理則不動
 function setWhy(fn) { const fresh = fn !== whyFn; whyFn = fn; renderWhyBox($why, fn(), fresh); }
 // 節日（季節索引-日期）。今天是節日、或明天是節日時，每日提示框會多一則提醒
 const SPECIAL_DAYS = {
   '0-13': ['蛋節', 'Egg Festival'],
-  '0-20': ['謝恩的生日', 'Shane’s birthday'],
   '0-24': ['花舞節', 'Flower Dance'],
   '1-11': ['夏威夷宴會', 'Luau'],
   '1-28': ['月光水母之舞', 'Dance of the Moonlight Jellies'],
@@ -45,7 +45,13 @@ const SPECIAL_DAYS = {
   '3-8': ['冰雪節', 'Festival of Ice'],
   '3-25': ['冬日星盛宴', 'Feast of the Winter Star']
 };
-function specialOf(seasonIdx, dom) { return SPECIAL_DAYS[`${seasonIdx}-${dom}`] || null; }
+// 十二位角色的生日也列在行事曆上（與 js/npcs.js 同步）
+function specialOf(seasonIdx, dom) {
+  const fixed = SPECIAL_DAYS[`${seasonIdx}-${dom}`];
+  if (fixed) return fixed;
+  const d = NPC_LIST.find((x) => x.birthday.season === seasonIdx && x.birthday.day === dom);
+  return d ? [`${d.zh}的生日`, `${d.en}’s birthday`] : null;
+}
 // 回傳 { today, tomorrow }（沒有就是 null）
 function specialNotes(dp) {
   const nextDay = dp.dom === 28 ? { s: (dp.seasonIdx + 1) % 4, d: 1 } : { s: dp.seasonIdx, d: dp.dom + 1 };
@@ -101,44 +107,60 @@ function showToast(text, icon, opts) { Notify.push(text, icon || 'info', opts); 
 // quiet 為 true 時不顯示提示、不存檔（示範面板連續快轉用）
 function newDay(reasonText, quiet) {
   const nextDay = S.day + 1;
-  const relLines = relationshipDaily(nextDay);
-  recoverMood(DAY_RECOVER);
-  repeat = { intent: null, count: 0 };
-  const lost = fadeMemories();
-  const hadPending = !!R.pending;
-  R.pending = null;                          // 前一天沒理會的主動互動，隔天就過期
   S.day = nextDay;
   S.minutes = START_MINUTES;
-  const st = updateStage(S.day);
-
   const dp = dateParts(S.day);
-  const init = checkInitiative(S.day, dp.seasonIdx, dp.dom);
+  const focusId = activeNpc;
+  const info = [];
+  let initiatives = 0;
 
-  if (quiet) return { relLines, st, init };
+  // 每位角色各自結算；主動開口的人數全部加起來，一天最多 MAX_INITIATIVE_PER_DAY 位
+  forEachNpc((def) => {
+    const relLines = relationshipDaily(nextDay);
+    recoverMood(DAY_RECOVER);
+    repeat = { intent: null, count: 0 };
+    const lost = fadeMemories();
+    const hadPending = !!R.pending;
+    R.pending = null;                          // 前一天沒理會的主動互動，隔天就過期
+    const st = updateStage(S.day);
+    let init = null;
+    if (initiatives < MAX_INITIATIVE_PER_DAY) {
+      init = checkInitiative(S.day, dp.seasonIdx, dp.dom);
+      if (init) initiatives += 1;
+    }
+    info.push({ def, relLines, lost, hadPending, st, init });
+  });
+
+  if (quiet) return info;
 
   // 換日轉場：畫面暗下來、顯示日期，再一則一則跳出通知
-  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L(`${dp.weekday} · 第 ${S.day} 天`, `${T(dp.weekday)} · Day ${S.day}`) + (specialNotes(dp).today ? ' · ' + L(specialNotes(dp).today[0], specialNotes(dp).today[1]) : ''));
+  const sp = specialNotes(dp);
+  dayTransition(L(`${dp.season}季 ${dp.dom} 日`, `${T(dp.season)} ${dp.dom}`), L(`${dp.weekday} · 第 ${S.day} 天`, `${T(dp.weekday)} · Day ${S.day}`) + (sp.today ? ' · ' + L(sp.today[0], sp.today[1]) : ''));
   Sound.play('newDay');
   const notes = [[reasonText() + L(`現在是${dateText(dp)}。`, ` It’s ${dateText(dp)}.`), 'sun', { sound: false }]];
-  const sp = specialNotes(dp);
   if (sp.today) notes.push([L(`今天是${sp.today[0]}！`, `Today is ${sp.today[1]}!`), 'star', { sound: 'stageUp' }]);
   else if (sp.tomorrow) notes.push([L(`明天是${sp.tomorrow[0]}。`, `Tomorrow is ${sp.tomorrow[1]}.`), 'star']);
-  if (lost.length) notes.push([L(`謝恩淡忘了 ${lost.length} 件小事。`, `Shane forgot ${lost.length} small thing(s).`), 'memory']);
-  if (st.to > st.from) notes.push([L(`關係變成「${REL_STAGES[st.to].name}」！`, `Bond is now “${T(REL_STAGES[st.to].name)}”!`), 'heart', { sound: 'stageUp' }]);
-  if (st.to < st.from) notes.push([L(`關係退回「${REL_STAGES[st.to].name}」……`, `Bond fell to “${T(REL_STAGES[st.to].name)}”…`), 'broken', { sound: 'heartDown' }]);
-  if (init) notes.push([L('謝恩好像有話想對你說。', 'Shane seems to have something to say.'), 'speech']);
+  info.forEach((x) => {
+    const tag = L(`${x.def.zh}：`, `${x.def.en}: `);
+    if (x.lost) notes.push([tag + L(`淡忘了 ${x.lost} 件小事。`, `forgot ${x.lost} small thing(s).`), 'memory']);
+    if (x.st.to > x.st.from) notes.push([tag + L(`關係變成「${REL_STAGES[x.st.to].name}」！`, `Bond is now “${T(REL_STAGES[x.st.to].name)}”!`), 'heart', { sound: 'stageUp' }]);
+    if (x.st.to < x.st.from) notes.push([tag + L(`關係退回「${REL_STAGES[x.st.to].name}」……`, `Bond fell to “${T(REL_STAGES[x.st.to].name)}”…`), 'broken', { sound: 'heartDown' }]);
+    if (x.init) notes.push([tag + L('好像有話想對你說。', 'seems to have something to say.'), 'speech']);
+  });
   notes.forEach((n, i) => setTimeout(() => showToast(n[0], n[1], n[2]), (REDUCED ? 0 : 900) + i * 450));
 
+  // 「這一輪」只說明目前這位角色
+  const focus = info.find((x) => x.def.id === focusId) || info[0];
   setWhy(() => {
     let why = L('新的一天開始了：情緒往基準值回復 30%，普通的記憶變模糊。', 'A new day: moods recover 30% toward baseline and ordinary memories fade.');
-    if (relLines.length) why += L('\n關係：', '\nBond: ') + relLines.map(T).join(L('；', '; ')) + L('。', '.');
-    if (hadPending) why += L('\n昨天謝恩想說的話，你沒有理會，他就沒再提了（不會被懲罰）。', '\nYou didn’t hear Shane out yesterday, so he dropped it (no penalty).');
-    if (init) why += L('\n主動互動：符合條件，謝恩頭上出現「！」。你按 E 同意之後才會呼叫 AI。', '\nShane has a “!” overhead. The AI is only called after you press E.');
+    if (focus.relLines.length) why += L('\n關係：', '\nBond: ') + focus.relLines.map(T).join(L('；', '; ')) + L('。', '.');
+    if (focus.hadPending) why += L('\n昨天想說的話，你沒有理會，對方就沒再提了（不會被懲罰）。', '\nYou didn’t hear them out yesterday, so they dropped it (no penalty).');
+    if (focus.init) why += L('\n主動互動：符合條件，頭上出現「！」。你按 E 同意之後才會呼叫 AI。', '\nA “!” appears overhead. The AI is only called after you press E.');
     return why;
   });
   saveState();
   renderAll();
-  return { relLines, st, init };
+  return info;
 }
 
 // 遊戲內時間前進（對話中暫停）
@@ -159,8 +181,14 @@ function tickClock(dt) {
 // =====================================================
 function saveState() {
   try {
+    captureActive();
+    const npcs = {};
+    NPC_LIST.forEach((d) => {
+      const st = NPC_STATES[d.id];
+      npcs[d.id] = { mood: st.mood, memories: st.memories, nextId: st.nextId, rel: st.rel };
+    });
     localStorage.setItem(SAVE_KEY + slot, JSON.stringify({
-      v: 3, day: S.day, minutes: S.minutes, mood, memories, nextId: nextMemoryId, rel: R
+      v: 4, day: S.day, minutes: S.minutes, focus: activeNpc, npcs
     }));
     localStorage.setItem(SLOT_KEY, String(slot));
   } catch (e) { /* 存不了就算了，不影響遊玩 */ }
@@ -170,32 +198,41 @@ function loadSlot(n) {
   slot = n;
   S = { day: 1, minutes: START_MINUTES };
   clockAccum = 0;
-  resetMood();
-  resetMemories();
-  resetRel();
+  let d = null;
   try {
     const raw = localStorage.getItem(SAVE_KEY + n);
-    if (raw) {
-      const d = JSON.parse(raw);                 // 壞掉的 JSON 會跳到 catch，改用預設值
-      if (Number.isFinite(d.day) && d.day >= 1) S.day = Math.floor(d.day);
-      if (Number.isFinite(d.minutes) && d.minutes >= START_MINUTES && d.minutes < END_MINUTES) S.minutes = d.minutes;
-      loadMood(d.mood);
-      loadMemories(d.memories, d.nextId);
-      loadRel(d.rel);
-    }
+    if (raw) d = JSON.parse(raw);             // 壞掉的 JSON 會跳到 catch，改用預設值
   } catch (e) {
-    resetMood(); resetMemories(); resetRel();
+    d = null;
+    showToast(L('這個存檔讀取失敗，已使用全新的存檔。', 'Couldn’t load this save, so a new one was started.'));
+  }
+  // 第 3 版存檔只有一位角色（謝恩），搬到他的欄位裡
+  const npcs = d && d.v === 4 && d.npcs ? d.npcs : (d && d.v === 3 ? { Shane: d } : {});
+  resetAllStates(NPC_BY_ID[d && d.focus] ? d.focus : NPC_LIST[0].id);
+  try {
+    if (d && Number.isFinite(d.day) && d.day >= 1) S.day = Math.floor(d.day);
+    if (d && Number.isFinite(d.minutes) && d.minutes >= START_MINUTES && d.minutes < END_MINUTES) S.minutes = d.minutes;
+    NPC_LIST.forEach((def) => {
+      const sv = npcs[def.id];
+      if (!sv) return;
+      activate(def.id);
+      loadMood(sv.mood);
+      loadMemories(sv.memories, sv.nextId);
+      loadRel(sv.rel);
+    });
+  } catch (e) {
+    resetAllStates(NPC_LIST[0].id);
     S = { day: 1, minutes: START_MINUTES };
     showToast(L('這個存檔讀取失敗，已使用全新的存檔。', 'Couldn’t load this save, so a new one was started.'));
   }
+  activate(NPC_BY_ID[d && d.focus] ? d.focus : NPC_LIST[0].id);
 }
 
 function resetCurrentSlot() {
+  const focus = activeNpc;
   S = { day: 1, minutes: START_MINUTES };
   clockAccum = 0;
-  resetMood();
-  resetMemories();
-  resetRel();
+  resetAllStates(focus);
   relPrev = null;
   saveState();
   setWhy(() => L(`存檔 ${slot} 已重設。`, `Save ${slot} was reset.`));
@@ -256,7 +293,7 @@ function reactFx(res, mem) {
   if (down) showToast(L(`關係退回「${REL_STAGES[res.st.to].name}」……`, `Bond fell to “${T(REL_STAGES[res.st.to].name)}”…`), 'broken', { sound: 'heartDown', hold: 6000 });
   res.ms.forEach((x, i) => setTimeout(() => showToast(L('新的共同回憶：', 'New shared moment: ') + `「${T(x.text)}」`, MILESTONES[x.id].positive ? 'star' : 'broken', { sound: 'memory' }), 350 * (i + 1)));
   if (mem && (mem.action === 'saved' || mem.action === 'merged')) {
-    setTimeout(() => showToast(L('謝恩記住了：', 'Shane will remember: ') + `「${mem.memory.summary}」`, 'memory', { sound: 'memory' }), 350 * (res.ms.length + 1));
+    setTimeout(() => showToast(L('{n}記住了：', '{n} will remember: ') + `「${mem.memory.summary}」`, 'memory', { sound: 'memory' }), 350 * (res.ms.length + 1));
     pingTab('mem');
   }
   if (res.ms.length) pingTab('mem');
@@ -407,7 +444,7 @@ function renderMemories() {
   if (!memories.length) {
     const p = document.createElement('div');
     p.className = 'empty';
-    p.textContent = L('謝恩還沒有記住任何事。試著告訴他你的近況或煩惱。', 'Shane remembers nothing yet. Try telling him what’s on your mind.');
+    p.textContent = L('{n}還沒有記住任何事。試著告訴對方你的近況或煩惱。', '{n} remembers nothing yet. Try telling them what’s on your mind.');
     box.appendChild(p);
     return;
   }
@@ -431,7 +468,15 @@ function renderMemories() {
   });
 }
 
+// 介面上的角色名字（對話標題、名牌、記憶標題）
+function renderChrome() {
+  applyLang();
+  $('npcPick').value = activeNpc;
+  $('npcPick').disabled = dialogOpen;
+}
+
 function renderAll() {
+  renderChrome();
   renderHud();
   renderRelationship();
   renderMood();
@@ -517,7 +562,7 @@ async function callApi(extra) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(Object.assign({
-        lang: LANG, messages: history, moodSummary: moodSummary(), relationship: relationshipSummary()
+        npc: activeNpc, lang: LANG, messages: history, moodSummary: moodSummary(), relationship: relationshipSummary()
       }, extra)),
       signal: ctrl.signal
     });
@@ -615,7 +660,7 @@ async function requestInitiative() {
     if (mem) { if (p.topic === 'followup') mem.followedUp = true; if (p.topic === 'reminisce') mem.recallDay = S.day; }
     R.pending = null;                              // 主動互動只算一次，冷卻已從觸發那天開始計算
     saveState();
-    setWhy(() => L('謝恩主動開口（主動互動）。這一輪只是他說話，不會改變情緒或關係數值。', 'Shane spoke first. This turn changes no mood or bond values.'));
+    setWhy(() => L('{n}主動開口（主動互動）。這一輪只是對方說話，不會改變情緒或關係數值。', '{n} spoke first. This turn changes no mood or bond values.'));
     renderAll();
     if (window.Quests) Quests.emit('initiative');
   } else {
@@ -645,6 +690,10 @@ const COARSE_MQ = window.matchMedia('(pointer: coarse)');
 let tabBeforeChat = null;
 function openDialog() {
   if (dialogOpen) return;
+  const near = World.nearestNpc();
+  if (!near) return;
+  activate(near);                          // 聊天對象就是靠近的這一位
+  renderAll();
   dialogOpen = true;
   document.body.classList.add('chatting');
   // 橫式：右邊分頁欄一直看得到，聊天時自動切到「本輪」，讓回饋即時顯示；關閉後切回原本的分頁
@@ -770,14 +819,14 @@ window.addEventListener('keydown', (e) => {
 $dialog.addEventListener('animationend', (e) => {
   if (e.target === $dialog && $dialog.classList.contains('closing') && !dialogOpen) $dialog.classList.add('hidden');
 });
-$('talkBtn').addEventListener('click', () => { if (World.nearShane()) openDialog(); });
+$('talkBtn').addEventListener('click', () => { if (World.nearestNpc()) openDialog(); });
 $('sleep').addEventListener('click', () => {
   if (dialogOpen) closeDialog();
   newDay(() => L('你上床睡覺了。', 'You went to bed.'));
   if (window.Quests) Quests.emit('sleep');
 });
 $('resetSlot').addEventListener('click', () => {
-  if (confirm(L(`確定要重設存檔 ${slot} 嗎？謝恩的情緒、關係與記憶都會清除。`, `Reset save ${slot}? Shane’s mood, bond and memories will be erased.`))) resetCurrentSlot();
+  if (confirm(L(`確定要重設存檔 ${slot} 嗎？所有角色的情緒、關係與記憶都會清除。`, `Reset save ${slot}? Every character’s mood, bond and memories will be erased.`))) resetCurrentSlot();
 });
 $('slot').addEventListener('change', (e) => {
   if (dialogOpen) closeDialog();
@@ -786,7 +835,7 @@ $('slot').addEventListener('change', (e) => {
   relPrev = null;
   saveState();
   renderAll();
-  setWhy(() => L(`已切換到存檔 ${slot}。每個存檔的情緒、關係與記憶互相獨立。`, `Switched to save ${slot}. Each save is independent.`));
+  setWhy(() => L(`已切換到存檔 ${slot}。每個存檔、每位角色的情緒、關係與記憶都互相獨立。`, `Switched to save ${slot}. Each save and each character is independent.`));
   e.target.blur();
 });
 
@@ -798,7 +847,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.target && (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT')) return;
   if (MOVE_KEYS.includes(e.code)) { keys.add(e.code); e.preventDefault(); }
-  if (e.code === 'KeyE' && World.nearShane()) { e.preventDefault(); openDialog(); }
+  if (e.code === 'KeyE' && World.nearestNpc()) { e.preventDefault(); openDialog(); }
 });
 window.addEventListener('keyup', (e) => { keys.delete(e.code); });
 window.addEventListener('blur', () => keys.clear());
@@ -806,19 +855,24 @@ window.addEventListener('beforeunload', saveState);
 document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') e.target.blur(); });
 
 let lastTime = performance.now();
+let lastNearest = null;      // 上一次離玩家最近的角色
 let lastTalkLabel = '';
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
-  if (!dialogOpen) tickClock(dt);
+  if (!dialogOpen) {
+    tickClock(dt);
+    // 走到誰旁邊，側欄就顯示誰的關係、情緒與記憶（只有「最近的人」換了才切換，手動選的會保留）
+    const near = World.nearestNpc();
+    if (near && near !== lastNearest) { lastNearest = near; activate(near); renderAll(); }
+  }
   const dp = dateParts(S.day);
   World.setEnv(S.minutes + (dialogOpen ? 0 : clockAccum / REAL_SECONDS_PER_TICK * 10), dp.seasonIdx);
   World.update(dt, keys, dialogOpen);        // 對話時人物不動，但風、粒子、表情動畫照常
   Sound.setEnv(S.minutes, dp.seasonIdx, dialogOpen);
   Sound.tick(dt);
-  World.setAlert(!!R.pending);
   World.draw(dialogOpen);
-  $('talkBtn').disabled = dialogOpen || !World.nearShane();
+  $('talkBtn').disabled = dialogOpen || !World.nearestNpc();
   const label = L('對話 (E)', 'Talk (E)') + (R.pending ? ' ！' : '');
   if (label !== lastTalkLabel) { $('talkBtn').textContent = label; lastTalkLabel = label; }
   requestAnimationFrame(frame);
@@ -827,12 +881,34 @@ function frame(now) {
 World.onStep = (ground) => Sound.play('step', ground);
 World.onPeep = () => Sound.play('peep');
 
+// ----- 角色選單（頂部）：手動切換側欄看的角色 -----
+function buildNpcPicker() {
+  const sel = $('npcPick');
+  const cur = activeNpc || NPC_LIST[0].id;
+  sel.innerHTML = '';
+  NPC_LIST.forEach((d) => {
+    const o = document.createElement('option');
+    o.value = d.id;
+    o.textContent = L(d.zh, d.en);
+    sel.appendChild(o);
+  });
+  sel.value = cur;
+}
+$('npcPick').addEventListener('change', (e) => {
+  if (dialogOpen) { e.target.value = activeNpc; return; }
+  activate(e.target.value);
+  relPrev = null;
+  renderAll();
+  e.target.blur();
+});
+
 // ----- 啟動 -----
 (function start() {
   let initial = 1;
   try { initial = parseInt(localStorage.getItem(SLOT_KEY), 10) || 1; } catch (e) {}
   if (![1, 2, 3].includes(initial)) initial = 1;
   $('slot').value = String(initial);
+  buildNpcPicker();
   loadSlot(initial);
   applyLang();
   renderAll();
@@ -844,6 +920,7 @@ World.onPeep = () => Sound.play('peep');
     relPrev = null;
     renderAll();
     setWhy(whyFn);
+    buildNpcPicker();
     window.syncSoundButton();
     $log.querySelectorAll('[data-key]').forEach((el) => { el.firstChild.textContent = TEXT[el.dataset.key]; });
     setStatus(busy ? TEXT.thinking : '', false);

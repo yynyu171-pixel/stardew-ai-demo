@@ -40,10 +40,11 @@ const RECALL_CHANCE = 0.3;
 const RECALL_COOLDOWN_DAYS = 3;
 
 // 共同回憶（里程碑）：每種只會記錄一次
+// {n} 會換成角色的中文名（存進記憶時已換好，英文介面由 T() 另外翻譯）
 const MILESTONES = {
-  first_chat: { text: '玩家第一次和謝恩聊天', importance: 3, emotion: 'none',        keywords: ['第一次', '聊天'], positive: true },
-  first_care: { text: '玩家第一次主動關心謝恩', importance: 4, emotion: 'comfortable', keywords: ['關心', '第一次'], positive: true },
-  comforted:  { text: '謝恩心情低落時，玩家陪在他身邊', importance: 4, emotion: 'comfortable', keywords: ['陪伴', '低落'], positive: true },
+  first_chat: { text: '玩家第一次和{n}聊天', importance: 3, emotion: 'none',        keywords: ['第一次', '聊天'], positive: true },
+  first_care: { text: '玩家第一次主動關心{n}', importance: 4, emotion: 'comfortable', keywords: ['關心', '第一次'], positive: true },
+  comforted:  { text: '{n}心情低落時，玩家陪在對方身邊', importance: 4, emotion: 'comfortable', keywords: ['陪伴', '低落'], positive: true },
   conflict:   { text: '玩家說了傷人的話，兩人起了爭執', importance: 4, emotion: 'angry', keywords: ['爭執', '傷人'], positive: false },
   reconcile:  { text: '玩家道歉並持續努力，兩人和解了', importance: 5, emotion: 'relaxed', keywords: ['和解', '道歉'], positive: true }
 };
@@ -152,10 +153,10 @@ function applyRelationship(intent, intensity) {
   if (intent === 'apology') {
     // 道歉：只有在謝恩真的有不滿時才有效，而且只會小幅減少不滿
     if (R.resentment < 1) {
-      notes.push('謝恩目前沒有不滿，道歉沒有改變任何數值。');
+      notes.push('對方目前沒有不滿，道歉沒有改變任何數值。');
     } else {
       let relief = APOLOGY_BASE * mult * rf * (di.hurtToday ? APOLOGY_SAME_DAY : 1);
-      if (di.hurtToday) notes.push('傷人當天就道歉，謝恩還在氣頭上，效果減半。');
+      if (di.hurtToday) notes.push('傷人當天就道歉，對方還在氣頭上，效果減半。');
       const room = Math.max(0, REL_CAPS.relief - di.relief);
       if (relief > room) { relief = room; notes.push('今天道歉與修復的效果已達上限。'); }
       di.relief += relief;
@@ -168,7 +169,7 @@ function applyRelationship(intent, intensity) {
       let d = table[k] * mult * rf;
       if (k === 'trust' && d > 0) {
         d *= gainScale;
-        if (gainScale < 0.95) notes.push('謝恩還有芥蒂，信任恢復得比較慢。');
+        if (gainScale < 0.95) notes.push('對方還有芥蒂，信任恢復得比較慢。');
         const room = Math.max(0, REL_CAPS.trust - di.trustGain);
         if (d > room) { d = room; notes.push('今天信任度的增加已達上限。'); }
         di.trustGain += Math.max(d, 0);
@@ -231,7 +232,8 @@ function detectMilestones(intent, intensity, pre, today) {
     if (R.milestones[id] !== undefined) return;
     const d = MILESTONES[id];
     R.milestones[id] = today;
-    addMilestoneMemory(id, d.text, d.importance, d.emotion, d.keywords.slice(), today);
+    const text = d.text.replace(/\{n\}/g, activeDef().zh);     // 存進記憶的是中文原文，名字要換成真的
+    addMilestoneMemory(id, text, d.importance, d.emotion, d.keywords.slice(), today);
     got.push({ id, text: d.text });
   };
   add('first_chat');
@@ -262,7 +264,7 @@ function pickRecallMoment(today) {
 }
 
 // ----- 主動互動：只在「新的一天」檢查，不做背景輪詢 -----
-// 符合條件時只會留下一個待處理的主題（謝恩頭上出現「！」），
+// 符合條件時只會留下一個待處理的主題（角色頭上出現「！」），
 // 玩家按 E 同意之後才會呼叫 Gemini。
 function checkInitiative(today, seasonIndex, dayOfSeason) {
   if (R.pending) return null;

@@ -14,8 +14,12 @@ const EMOTIONS = [
   ['comfortable', '安心', 10]
 ];
 const NAME = {};
+// 目前角色的基準值（每位角色不同，切換角色時由 setBaseline 換掉）
 const BASE = {};
 EMOTIONS.forEach(([k, n, b]) => { NAME[k] = n; BASE[k] = b; });
+
+function setBaseline(base) { EMOTIONS.forEach(([k]) => { BASE[k] = base[k]; }); }
+function makeMood(base) { const m = {}; EMOTIONS.forEach(([k]) => { m[k] = base[k]; }); return m; }
 
 const DELTAS = {
   care:          { lonely: -6, comfortable: 6, happy: 3, sad: -2 },
@@ -39,7 +43,7 @@ function round1(x) { return Math.round(x * 10) / 10; }
 function clamp(x, lo, hi) { return Math.max(lo, Math.min(hi, x)); }
 
 function resetMood() {
-  EMOTIONS.forEach(([k, , b]) => { mood[k] = b; });
+  EMOTIONS.forEach(([k]) => { mood[k] = BASE[k]; });
   repeat = { intent: null, count: 0 };
 }
 
@@ -76,13 +80,13 @@ function applyIntent(intent, intensity) {
 
 // 時間流逝：每項情緒往基準值回復 fraction
 function recoverMood(fraction) {
-  EMOTIONS.forEach(([k, , b]) => { mood[k] = round1(mood[k] + (b - mood[k]) * fraction); });
+  EMOTIONS.forEach(([k]) => { mood[k] = round1(mood[k] + (BASE[k] - mood[k]) * fraction); });
 }
 
 // 找出目前最明顯的情緒（比基準值高出的幅度，至少 8 才算）
 function dominantList() {
   return EMOTIONS
-    .map(([k, , b]) => ({ k, excess: mood[k] - b }))
+    .map(([k]) => ({ k, excess: mood[k] - BASE[k] }))
     .filter((x) => x.excess >= 8)
     .sort((a, b) => b.excess - a.excess)
     .slice(0, 2)

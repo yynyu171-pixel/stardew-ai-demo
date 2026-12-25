@@ -696,3 +696,8 @@ body.chatting .quests { z-index: 1; }
   vertical-align: 2px; pointer-events: none;
 }
 @media (pointer: coarse) { #send::after, #retry::after { display: none; } }
+
+/* 角色選單：放在分頁欄上方 */
+.npcrow { display: flex; align-items: center; margin: 0 0 8px; font-size: 14px; }
+.npcrow label { display: flex; align-items: center; gap: 6px; width: 100%; }
+.npcrow select { flex: 1; margin: 0; font-size: 14px; padding: 4px 6px; }
