@@ -76,12 +76,16 @@ function heartRow(kind, value, prev, big, colors) {
   const n = big ? REL_STAGES.length : 10;
   const unit = big ? 1 : 10;
   let stagger = 0;
+  // 圖示只解析一次，之後每顆心用 cloneNode 複製（比每顆都重新解析 SVG 快很多）
+  const tpl = document.createElement('template');
+  tpl.innerHTML = `<span class="h-empty">${empty}</span><span class="h-full">${full}</span>`;
   for (let i = 0; i < n; i++) {
     const frac = (v) => Math.round(Math.max(0, Math.min(1, (v - i * unit) / unit)) * 9) / 9;
     const now = frac(value);
     const h = document.createElement('span');
     h.className = 'heart';
-    h.innerHTML = `<span class="h-empty">${empty}</span><span class="h-full" style="clip-path:inset(0 ${((1 - now) * 100).toFixed(1)}% 0 0)">${full}</span>`;
+    h.appendChild(tpl.content.cloneNode(true));
+    h.querySelector('.h-full').style.clipPath = `inset(0 ${((1 - now) * 100).toFixed(1)}% 0 0)`;
     if (prev !== null && prev !== undefined && !REDUCED) {
       const was = frac(prev);
       if (now > was) { h.classList.add('pop'); h.style.animationDelay = (stagger++ * 70) + 'ms'; }

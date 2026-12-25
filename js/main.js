@@ -304,8 +304,11 @@ function reactFx(res, mem) {
 // =====================================================
 // 四、畫面更新
 // =====================================================
+let moodOwner = null;          // 上一次畫面上顯示的是哪位角色（換角色時不做跳動動畫）
 function renderMood() {
   const box = $('mood');
+  const animate = moodOwner === activeNpc;
+  moodOwner = activeNpc;
   if (box.children.length !== EMOTIONS.length * 3) {
     box.innerHTML = '';
     EMOTIONS.forEach(([k, n, b]) => {
@@ -324,7 +327,7 @@ function renderMood() {
     label.textContent = T(n);
     fill.style.width = mood[k] + '%';
     const v = String(Math.round(mood[k]));
-    if (val.textContent && val.textContent !== v && !REDUCED) {
+    if (animate && val.textContent && val.textContent !== v && !REDUCED) {
       val.classList.remove('bump', 'up', 'down'); void val.offsetWidth;
       val.classList.add('bump', +v > +val.textContent ? 'up' : 'down');
     }
@@ -469,8 +472,10 @@ function renderMemories() {
 }
 
 // 介面上的角色名字（對話標題、名牌、記憶標題）
+let chromeKey = null;          // 上一次套用介面文字時的「角色｜語言」
 function renderChrome() {
-  applyLang();
+  const key = activeNpc + '|' + LANG;
+  if (key !== chromeKey) { chromeKey = key; applyLang(); }   // 文字很多，只有換角色或換語言才重跑
   $('npcPick').value = activeNpc;
   $('npcPick').disabled = dialogOpen;
 }
@@ -693,6 +698,7 @@ function openDialog() {
   const near = World.nearestNpc();
   if (!near) return;
   activate(near);                          // 聊天對象就是靠近的這一位
+  lastNearest = near;
   renderAll();
   dialogOpen = true;
   document.body.classList.add('chatting');
@@ -856,6 +862,10 @@ document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') e
 
 let lastTime = performance.now();
 let lastNearest = null;      // 上一次離玩家最近的角色
+let nearCandidate = null, nearSince = 0;   // 正在靠近的角色與開始靠近的時間
+let panelDirty = false, lastPanelAt = 0;
+const NEAR_SETTLE_MS = 250;  // 站在某人旁邊這麼久才切換側欄
+const PANEL_EVERY_MS = 200;  // 側欄最多每這麼久重畫一次
 let lastTalkLabel = '';
 function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -864,7 +874,20 @@ function frame(now) {
     tickClock(dt);
     // 走到誰旁邊，側欄就顯示誰的關係、情緒與記憶（只有「最近的人」換了才切換，手動選的會保留）
     const near = World.nearestNpc();
-    if (near && near !== lastNearest) { lastNearest = near; activate(near); renderAll(); }
+    if (near !== nearCandidate) { nearCandidate = near; nearSince = now; }
+    if (near && near !== lastNearest && now - nearSince >= NEAR_SETTLE_MS) {
+      lastNearest = near;
+      activate(near);
+      relPrev = null;                        // 換人了：心的跳動不要沿用上一個人的數字
+      affPrev = null;
+      panelDirty = true;
+    }
+  }
+  // 面板更新放在走路停下來之後（最多每 200ms 一次），避免走路時一直重排
+  if (panelDirty && !dialogOpen && now - lastPanelAt >= PANEL_EVERY_MS) {
+    panelDirty = false;
+    lastPanelAt = now;
+    renderAll();
   }
   const dp = dateParts(S.day);
   World.setEnv(S.minutes + (dialogOpen ? 0 : clockAccum / REAL_SECONDS_PER_TICK * 10), dp.seasonIdx);
