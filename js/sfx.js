@@ -223,18 +223,20 @@ const Sound = (function () {
     }
   }
 
+  // 音樂預先排好的長度（秒）：主線程偶爾忙碌時，已排好的音符仍會照常播放
+  const MUSIC_AHEAD = 0.7;
   const Music = (function () {
     let idx = 0, want = 0, pos = 0, next = 0, timer = null, loop = 0;
     function start() {
       if (timer || !ac) return;
       idx = want = env.season; pos = 0; loop = 0;
-      next = ac.currentTime + 0.3;
-      timer = setInterval(schedule, 90);
+      next = ac.currentTime + MUSIC_AHEAD;
+      timer = setInterval(schedule, 60);
       updateEnv(true);
     }
     function schedule() {
       if (!ac || ac.state !== 'running') return;
-      while (next < ac.currentTime + 0.3) {
+      while (next < ac.currentTime + MUSIC_AHEAD) {
         const s = SONGS[idx], spb = 60 / s.bpm;
         if (pos % 4 === 0 && want !== idx) { idx = want; pos = 0; loop = 0; continue; }
         slice(s, pos, next, spb);

@@ -365,7 +365,6 @@ function renderAffHeart() {
 }
 
 function renderRelationship() {
-  renderAffHeart();
   const box = $('rel');
   box.innerHTML = '';
 
@@ -480,12 +479,21 @@ function renderChrome() {
   $('npcPick').disabled = dialogOpen;
 }
 
+// 只畫目前看得到的分頁：關係面板最重，沒有打開時不重畫（切到該分頁時才畫）
 function renderAll() {
   renderChrome();
   renderHud();
-  renderRelationship();
+  renderAffHeart();
   renderMood();
-  renderMemories();
+  renderPanel(visibleTab());
+}
+function visibleTab() {
+  const b = document.querySelector('[data-tab][aria-selected="true"]');
+  return b ? b.dataset.tab : 'rel';
+}
+function renderPanel(tab) {
+  if (tab === 'rel') renderRelationship();
+  else if (tab === 'mem') renderMemories();
 }
 
 function addBubble(role, text, typed) {
@@ -862,6 +870,11 @@ document.addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') e
 
 let lastTime = performance.now();
 let lastNearest = null;      // 上一次離玩家最近的角色
+let lastWorldDraw = 0;
+let lowPower = false;
+try { lowPower = localStorage.getItem('shane_lowfx') === '1'; } catch (e) {}
+World.setLowPower(lowPower);
+const worldDrawMs = () => (lowPower ? 1000 / 15 : 1000 / 30 - 2);
 let nearCandidate = null, nearSince = 0;   // 正在靠近的角色與開始靠近的時間
 let panelDirty = false, lastPanelAt = 0;
 const NEAR_SETTLE_MS = 250;  // 站在某人旁邊這麼久才切換側欄
@@ -894,7 +907,8 @@ function frame(now) {
   World.update(dt, keys, dialogOpen);        // 對話時人物不動，但風、粒子、表情動畫照常
   Sound.setEnv(S.minutes, dp.seasonIdx, dialogOpen);
   Sound.tick(dt);
-  World.draw(dialogOpen);
+  // 場景最多每秒畫 30 次（像素風不需要更高）；移動、計時、音效仍然每幀更新
+  if (now - lastWorldDraw >= worldDrawMs()) { lastWorldDraw = now; World.draw(dialogOpen); }
   $('talkBtn').disabled = dialogOpen || !World.nearestNpc();
   const label = L('對話 (E)', 'Talk (E)') + (R.pending ? ' ！' : '');
   if (label !== lastTalkLabel) { $('talkBtn').textContent = label; lastTalkLabel = label; }
@@ -951,6 +965,7 @@ $('npcPick').addEventListener('change', (e) => {
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
     document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
     document.querySelectorAll('[data-page]').forEach((p) => { p.hidden = p.dataset.page !== b.dataset.tab; });
+    renderPanel(b.dataset.tab);            // 切到的分頁要更新成目前這位角色的內容
   }));
   requestAnimationFrame(frame);
 })();

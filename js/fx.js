@@ -67,6 +67,27 @@ const HEART_COLORS = {
 };
 
 // ----- 愛心列：每顆心代表 10 點，最後一顆依像素欄位部分填滿 -----
+// 像素圖示只在頁面裡定義一次（<symbol>），之後用 <use> 引用，避免每顆心都帶上一整串 SVG
+const PIX_SYMBOLS = {};
+let pixSheet = null;
+function pixUse(markup) {
+  if (!pixSheet) {
+    pixSheet = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    pixSheet.setAttribute('width', '0'); pixSheet.setAttribute('height', '0');
+    pixSheet.setAttribute('aria-hidden', 'true');
+    pixSheet.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+    document.body.appendChild(pixSheet);
+  }
+  const m = /^<svg viewBox="([^"]+)"[^>]*>([\s\S]*)<\/svg>$/.exec(markup);
+  if (!m) return markup;
+  if (!PIX_SYMBOLS[markup]) {
+    const id = 'pix' + Object.keys(PIX_SYMBOLS).length;
+    PIX_SYMBOLS[markup] = id;
+    pixSheet.insertAdjacentHTML('beforeend', `<symbol id="${id}" viewBox="${m[1]}">${m[2]}</symbol>`);
+  }
+  return `<svg viewBox="${m[1]}" shape-rendering="crispEdges" aria-hidden="true"><use href="#${PIX_SYMBOLS[markup]}"/></svg>`;
+}
+
 function heartRow(kind, value, prev, big, colors) {
   const row = document.createElement('div');
   row.className = 'hearts' + (big ? ' big' : '');
@@ -78,7 +99,7 @@ function heartRow(kind, value, prev, big, colors) {
   let stagger = 0;
   // 圖示只解析一次，之後每顆心用 cloneNode 複製（比每顆都重新解析 SVG 快很多）
   const tpl = document.createElement('template');
-  tpl.innerHTML = `<span class="h-empty">${empty}</span><span class="h-full">${full}</span>`;
+  tpl.innerHTML = `<span class="h-empty">${pixUse(empty)}</span><span class="h-full">${pixUse(full)}</span>`;
   for (let i = 0; i < n; i++) {
     const frac = (v) => Math.round(Math.max(0, Math.min(1, (v - i * unit) / unit)) * 9) / 9;
     const now = frac(value);
@@ -203,6 +224,12 @@ function dayTransition(title, sub) {
 (function soundPanel() {
   const btn = document.getElementById('soundBtn'), panel = document.getElementById('soundPanel');
   const vm = document.getElementById('volMusic'), vs = document.getElementById('volSfx'), mute = document.getElementById('muteAll');
+  const low = document.getElementById('lowFx');
+  low.checked = (function () { try { return localStorage.getItem('shane_lowfx') === '1'; } catch (e) { return false; } })();
+  low.addEventListener('change', () => {
+    try { localStorage.setItem('shane_lowfx', low.checked ? '1' : '0'); } catch (e) {}
+    World.setLowPower(low.checked);
+  });
   function sync() {
     const p = Sound.prefs;
     vm.value = p.music; vs.value = p.sfx; mute.checked = p.muted;

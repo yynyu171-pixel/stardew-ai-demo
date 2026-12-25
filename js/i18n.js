@@ -73,10 +73,14 @@ function T(s) {
 function applyLang() {
   document.documentElement.lang = L('zh-Hant', 'en');
   document.title = L('星谷小鎮：與{n}對話（非官方同人作品）', 'Chat with {n} (unofficial fan work)');
+  // 文字沒有變就不重新寫入（重寫會讓瀏覽器重排整個介面，換角色時很耗時）
   document.querySelectorAll('[data-en]').forEach((el) => {
     if (el.dataset.zh === undefined) el.dataset.zh = el.textContent;
-    el.textContent = L(el.dataset.zh, el.dataset.en);
+    const t = L(el.dataset.zh, el.dataset.en);
+    if (el.textContent !== t) el.textContent = t;
   });
-  document.getElementById('input').placeholder = L('輸入訊息', 'Type a message');
-  document.getElementById('langBtn').textContent = L('English', '中文');
+  const ph = L('輸入訊息', 'Type a message');
+  if (document.getElementById('input').placeholder !== ph) document.getElementById('input').placeholder = ph;
+  const lb = L('English', '中文');
+  if (document.getElementById('langBtn').textContent !== lb) document.getElementById('langBtn').textContent = lb;
 }

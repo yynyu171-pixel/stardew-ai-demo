@@ -376,8 +376,11 @@ const World = (function () {
     if (season === 3) Object.assign(p, { vx: -3 + Math.random() * 6, vy: 12 + Math.random() * 10, c: '#ffffff', s: Math.random() < 0.3 ? 2 : 1 });
     return p;
   }
+  // 省效能模式：不畫天氣粒子與昼夜色調（電腦較慢時可開）
+  let lowPower = false;
+  function setLowPower(v) { lowPower = !!v; }
   function weatherCount() {
-    if (REDUCED) return 0;
+    if (REDUCED || lowPower) return 0;
     if (season === 1) return minutes >= 19 * 60 ? 14 : 0;
     return season === 3 ? 45 : 18;
   }
@@ -424,6 +427,7 @@ const World = (function () {
   // ----- 天色：傍晚變橘、晚上變暗，房子窗戶亮燈 -----
   const ramp = (a, b, v) => Math.max(0, Math.min(1, (v - a) / (b - a)));
   function drawTint() {
+    if (lowPower) return;
     const h = minutes / 60;
     const dusk = ramp(16.5, 18.5, h) * (1 - ramp(19.5, 21, h)) * 0.22;
     const night = Math.max(ramp(18.5, 21.5, h) * 0.55, (1 - ramp(6, 7.5, h)) * 0.3);
@@ -505,7 +509,7 @@ const World = (function () {
   function setThinking(v) { thinking = !!v; }
 
   return {
-    update, draw, nearestNpc, setEnv, setThinking, emote,
+    update, draw, nearestNpc, setEnv, setThinking, emote, setLowPower,
     set onStep(fn) { onStep = fn; }, set onPeep(fn) { onPeep = fn; }
   };
 })();
